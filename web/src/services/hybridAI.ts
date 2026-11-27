@@ -1,0 +1,422 @@
+import { getGenerativeModel, InferenceMode } from 'firebase/ai';
+import { getFirebaseServices } from './firebase';
+import type { FieldPack, GuideMessage, InferenceOrigin, Landmark } from '../types/cepp';
+
+export interface HybridResult {
+  text: string;
+  inferenceSource: InferenceOrigin;
+  latencyMs: number;
+  modelLabel: string;
+}
+
+export interface TranslationResult {
+  translated: string;
+  phonetic: string;
+  tip: string;
+  inferenceSource: InferenceOrigin;
+  latencyMs: number;
+  modelLabel: string;
+}
+
+function buildCompactPackContext(pack: FieldPack, query: string): string {
+  const q = query.toLowerCase();
+  // Rank landmarks by relevance to keep on-device prompt compact & fast
+  const scored = pack.landmarks.map((l) => {
+    let score = 0;
+    if (q.includes(l.name.toLowerCase()) || q.includes(l.localName.toLowerCase())) score += 10;
+    for (const tag of l.tags) {
+      if (q.includes(tag.toLowerCase())) score += 3;
+    }
+    if (q.includes(l.category)) score += 2;
+    return { landmark: l, score };
+  });
+  scored.sort((a, b) => b.score - a.score);
+  const topLandmarks = scored.slice(0, 4).map((s) => s.landmark);
+
+  const landmarkText = topLandmarks
+    .map(
+      (l) =>
+        `- ${l.name} (${l.localName}, ${l.category}, signal: ${l.signalWarning}, duration: ${l.duration}): ${l.summary} History: ${l.history} Tips: ${l.tips}`
+    )
+    .join('\n');
+
+  return [
+    `Destination: ${pack.destination}, ${pack.country} (Language: ${pack.localLanguage}, Emergency: ${pack.emergencyNumber}, Currency: ${pack.currency}).`,
+    `Key Offline Safety Tips: ${pack.offlineTips.join(' ')}`,
+    `Relevant Spots:\n${landmarkText}`,
+  ].join('\n');
+}
+
+function inferSourceFromResponse(
+  rawResponse: unknown,
+  fallbackOrigin: InferenceOrigin
+): InferenceOrigin {
+  const rec = rawResponse as { inferenceSource?: string } | undefined;
+  if (rec?.inferenceSource === 'on_device') return 'on_device';
+  if (rec?.inferenceSource === 'in_cloud') return 'in_cloud';
+  return fallbackOrigin;
+}
+
+function localFallbackAnswer(pack: FieldPack, question: string): string {
+  const q = question.toLowerCase();
+  const matched: Landmark | undefined = pack.landmarks.find(
+    (l) =>
+      q.includes(l.name.toLowerCase().split(' ')[0]) ||
+      q.includes(l.localName.toLowerCase().split(' ')[0]) ||
+      l.tags.some((t) => q.includes(t.toLowerCase()))
+  );
+
+  if (matched) {
+    return `**${matched.name}** (${matched.localName})\n\n${matched.summary}\n\n**History:** ${matched.history}\n\n**Field Tip (${matched.signalWarning} signal):** ${matched.tips}`;
+  }
+
+  return `You are viewing the cached **${pack.destination}** offline field pack (${pack.landmarks.length} spots & ${pack.phrases.length} phrases stored on your device).\n\nKey tips:\n• ${pack.offlineTips.slice(0, 2).join('\n• ')}\n\n*Tip: Connect Firebase AI Logic (or use Chrome 139+ with Gemini Nano enabled) for full conversational hybrid inference.*`;
+}
+
+export async function askHybridGuide(
+  pack: FieldPack,
+  question: string,
+  recentHistory: GuideMessage[],
+  options: { forceCloud?: boolean; simulateOffline?: boolean } = {}
+): Promise<HybridResult> {
+  const start = performance.now();
+  const { ai } = getFirebaseServices();
+  const isOnline = !options.simulateOffline && navigator.onLine;
+  const context = buildCompactPackContext(pack, question);
+
+  const historySnippet = recentHistory
+    .slice(-4)
+    .map((m) => `${m.role === 'user' ? 'Traveler' : 'Cepp'}: ${m.text.slice(0, 220)}`)
+    .join('\n');
+
+  const prompt = [
+    `You are Cepp, a concise, knowledgeable pocket tour guide for ${pack.destination}.`,
+    `Answer in clear, practical English using the field pack below. Keep answers scannable (short paragraphs or bullets).`,
+    options.forceCloud
+      ? `The traveler requested a DEEP CLOUD PLAN. Provide a structured, detailed itinerary with timing, logistics, and backup options.`
+      : `Prioritize fast, accurate field guidance suitable for a traveler walking on-site.`,
+    `\n--- FIELD PACK CONTEXT ---\n${context}`,
+    historySnippet ? `\n--- RECENT CHAT ---\n${historySnippet}` : '',
+    `\nTraveler question: ${question}`,
+  ].join('\n');
+
+  if (ai) {
+    try {
+      const mode = options.forceCloud
+        ? InferenceMode.ONLY_IN_CLOUD
+        : !isOnline
+          ? InferenceMode.ONLY_ON_DEVICE
+          : InferenceMode.PREFER_ON_DEVICE;
+
+      const model = getGenerativeModel(ai, {
+        mode,
+        inCloudParams: {
+          model: options.forceCloud ? 'gemini-3.5-flash' : 'gemini-3.5-flash-lite',
+        },
+      });
+
+      const result = await model.generateContent(prompt);
+      const response = result.response;
+      const text = response.text();
+      const origin = inferSourceFromResponse(
+        response,
+        mode === InferenceMode.ONLY_IN_CLOUD ? 'in_cloud' : 'on_device'
+      );
+
+      return {
+        text,
+        inferenceSource: origin,
+        latencyMs: Math.round(performance.now() - start),
+        modelLabel:
+          origin === 'on_device'
+            ? 'Gemini Nano (On-Device)'
+            : options.forceCloud
+              ? 'Gemini 3.5 Flash (Cloud)'
+              : 'Gemini 3.5 Flash-Lite (Cloud)',
+      };
+    } catch (err) {
+      console.warn('[Cepp] Firebase AI Logic call fell back to local pack:', err);
+    }
+  }
+
+  // Try direct Chrome Prompt API if user hasn't configured Firebase yet or is offline with Gemini Nano
+  try {
+    const lm = (
+      globalThis as unknown as {
+        LanguageModel?: {
+          create: (
+            options?: Record<string, unknown>
+          ) => Promise<{ prompt: (input: string) => Promise<string>; destroy?: () => void }>;
+        };
+      }
+    ).LanguageModel;
+    if (lm && !options.forceCloud) {
+      const session = await lm.create({
+        expectedOutputs: [{ type: 'text', languages: ['en'] }],
+      });
+      const text = await session.prompt(prompt);
+      session.destroy?.();
+      return {
+        text,
+        inferenceSource: 'on_device',
+        latencyMs: Math.round(performance.now() - start),
+        modelLabel: 'Gemini Nano (On-Device)',
+      };
+    }
+  } catch {
+    // Fall through to cached field-pack answer
+  }
+
+  return {
+    text: localFallbackAnswer(pack, question),
+    inferenceSource: 'local_cache',
+    latencyMs: Math.round(performance.now() - start),
+    modelLabel: 'Offline Field Pack Cache',
+  };
+}
+
+export async function translateWithHybridAI(
+  pack: FieldPack,
+  text: string,
+  direction: 'to-local' | 'to-english',
+  simulateOffline = false
+): Promise<TranslationResult> {
+  const start = performance.now();
+  const { ai } = getFirebaseServices();
+  const isOnline = !simulateOffline && navigator.onLine;
+
+  const targetLang = direction === 'to-local' ? pack.localLanguage : 'English';
+  const prompt = [
+    `Translate the traveler's phrase into natural, polite ${targetLang}.`,
+    `Return ONLY valid JSON with keys: "translated", "phonetic", "tip".`,
+    `Phrase: "${text}"`,
+  ].join('\n');
+
+  const parseJson = (raw: string): { translated: string; phonetic: string; tip: string } => {
+    const cleaned = raw.replace(/```json|```/g, '').trim();
+    const match = cleaned.match(/\{[\s\S]*\}/);
+    if (match) {
+      try {
+        const parsed = JSON.parse(match[0]);
+        return {
+          translated: String(parsed.translated || raw),
+          phonetic: String(parsed.phonetic || ''),
+          tip: String(parsed.tip || ''),
+        };
+      } catch {
+        // fallback below
+      }
+    }
+    return { translated: cleaned, phonetic: '', tip: '' };
+  };
+
+  if (ai) {
+    try {
+      const mode = !isOnline ? InferenceMode.ONLY_ON_DEVICE : InferenceMode.PREFER_ON_DEVICE;
+      const model = getGenerativeModel(ai, {
+        mode,
+        inCloudParams: { model: 'gemini-3.5-flash-lite' },
+      });
+      const result = await model.generateContent(prompt);
+      const raw = result.response.text();
+      const origin = inferSourceFromResponse(result.response, 'on_device');
+      const parsed = parseJson(raw);
+      return {
+        ...parsed,
+        inferenceSource: origin,
+        latencyMs: Math.round(performance.now() - start),
+        modelLabel:
+          origin === 'on_device' ? 'Gemini Nano (On-Device)' : 'Gemini 3.5 Flash-Lite (Cloud)',
+      };
+    } catch (err) {
+      console.warn('[Cepp] Translation hybrid fallback:', err);
+    }
+  }
+
+  // Fallback to matching built-in phrasebook
+  const match = pack.phrases.find(
+    (p) =>
+      p.english.toLowerCase().includes(text.toLowerCase()) ||
+      p.local.toLowerCase().includes(text.toLowerCase())
+  );
+
+  return {
+    translated: match
+      ? direction === 'to-local'
+        ? match.local
+        : match.english
+      : `[Offline cache] Connect Firebase AI Logic or enable Chrome Gemini Nano to translate custom phrases.`,
+    phonetic: match?.phonetic || '',
+    tip: match?.context || 'Built-in offline phrasebook match.',
+    inferenceSource: 'local_cache',
+    latencyMs: Math.round(performance.now() - start),
+    modelLabel: 'Offline Phrasebook Cache',
+  };
+}
+
+export async function polishFieldNoteOnDevice(
+  pack: FieldPack,
+  rawNote: string,
+  landmarkName?: string,
+  simulateOffline = false
+): Promise<HybridResult> {
+  const start = performance.now();
+  const { ai } = getFirebaseServices();
+  const isOnline = !simulateOffline && navigator.onLine;
+
+  const prompt = `Clean up and summarize this quick traveler field note from ${landmarkName || pack.destination} into 2 crisp, vivid sentences for a travel journal. Keep all factual details.\n\nNote: ${rawNote}`;
+
+  if (ai) {
+    try {
+      const mode = !isOnline ? InferenceMode.ONLY_ON_DEVICE : InferenceMode.PREFER_ON_DEVICE;
+      const model = getGenerativeModel(ai, {
+        mode,
+        inCloudParams: { model: 'gemini-3.5-flash-lite' },
+      });
+      const result = await model.generateContent(prompt);
+      const origin = inferSourceFromResponse(result.response, 'on_device');
+      return {
+        text: result.response.text().trim(),
+        inferenceSource: origin,
+        latencyMs: Math.round(performance.now() - start),
+        modelLabel:
+          origin === 'on_device' ? 'Gemini Nano (On-Device)' : 'Gemini 3.5 Flash-Lite (Cloud)',
+      };
+    } catch (err) {
+      console.warn('[Cepp] Polish note fallback:', err);
+    }
+  }
+
+  return {
+    text: rawNote.trim(),
+    inferenceSource: 'local_cache',
+    latencyMs: Math.round(performance.now() - start),
+    modelLabel: 'Saved Locally',
+  };
+}
+
+export async function analyzeFieldPhotoInCloud(
+  pack: FieldPack,
+  imageDataUrl: string,
+  mimeType: string,
+  userNote: string,
+  landmarkName?: string
+): Promise<HybridResult> {
+  const start = performance.now();
+  const { ai } = getFirebaseServices();
+  if (!ai) {
+    throw new Error(
+      'Firebase AI Logic is not configured yet. Add your Firebase keys to web/.env to run Cloud Multimodal photo analysis.'
+    );
+  }
+
+  const base64Data = imageDataUrl.includes(',') ? imageDataUrl.split(',')[1] : imageDataUrl;
+
+  const model = getGenerativeModel(ai, {
+    mode: InferenceMode.ONLY_IN_CLOUD,
+    inCloudParams: { model: 'gemini-3.5-flash' },
+  });
+
+  const prompt = [
+    `You are Cepp, an expert cultural & travel guide for ${pack.destination}${landmarkName ? ` (near ${landmarkName})` : ''}.`,
+    `Analyze this traveler's photo (it may be a landmark, fresco, rock formation, trail sign, or local menu).`,
+    userNote ? `Traveler's note: "${userNote}"` : '',
+    `Provide: (1) What is shown, (2) Historical/cultural significance or translation if text/menu, (3) One practical on-site tip. Keep it concise (4-6 sentences).`,
+  ].join('\n');
+
+  const result = await model.generateContent([
+    prompt,
+    {
+      inlineData: {
+        data: base64Data,
+        mimeType: mimeType || 'image/jpeg',
+      },
+    },
+  ]);
+
+  return {
+    text: result.response.text().trim(),
+    inferenceSource: 'in_cloud',
+    latencyMs: Math.round(performance.now() - start),
+    modelLabel: 'Gemini 3.5 Flash (Cloud Multimodal)',
+  };
+}
+
+export async function generateDestinationPackInCloud(
+  destinationName: string
+): Promise<FieldPack> {
+  const { ai } = getFirebaseServices();
+  if (!ai) {
+    throw new Error(
+      'Configure Firebase AI Logic in web/.env to generate new offline destination packs from Cloud Gemini.'
+    );
+  }
+
+  const model = getGenerativeModel(ai, {
+    mode: InferenceMode.ONLY_IN_CLOUD,
+    inCloudParams: {
+      model: 'gemini-3.5-flash',
+      generationConfig: {
+        responseMimeType: 'application/json',
+        temperature: 0.4,
+      },
+    },
+  });
+
+  const prompt = `Create a compact, accurate Offline Travel Field Pack for "${destinationName}" designed to be cached locally and used offline by an on-device AI tour guide.
+Return strictly valid JSON with this exact shape:
+{
+  "destination": "City or Region Name",
+  "country": "Country",
+  "localLanguage": "Primary Local Language",
+  "tagline": "Short vivid 8-12 word tagline",
+  "emergencyNumber": "Local emergency number",
+  "currency": "Currency name & code",
+  "offlineTips": ["3 practical offline/dead-zone/field safety tips"],
+  "landmarks": [
+    {
+      "id": "slug-id",
+      "name": "Landmark Name",
+      "localName": "Local Script / Name",
+      "category": "valley | underground | heritage | viewpoint | food | trail",
+      "summary": "1-2 sentence summary",
+      "history": "2-3 sentence historical context",
+      "tips": "Practical on-site & signal tip",
+      "signalWarning": "good | weak | dead-zone",
+      "duration": "e.g. 1-2 hours",
+      "coordinates": { "lat": 0.0, "lng": 0.0 },
+      "tags": ["tag1", "tag2"]
+    }
+  ],
+  "phrases": [
+    {
+      "id": "p-1",
+      "category": "essentials | food | transport | emergency | etiquette",
+      "english": "English phrase",
+      "local": "Local translation",
+      "phonetic": "Easy pronunciation",
+      "context": "Short tip"
+    }
+  ]
+}
+Include 5 iconic landmarks (especially areas with weak/dead-zone signal if applicable) and 5 essential local phrases.`;
+
+  const result = await model.generateContent(prompt);
+  const raw = result.response.text().replace(/```json|```/g, '').trim();
+  const parsed = JSON.parse(raw);
+
+  return {
+    id: `${destinationName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now()}`,
+    destination: parsed.destination || destinationName,
+    country: parsed.country || '',
+    localLanguage: parsed.localLanguage || 'Local Language',
+    tagline: parsed.tagline || 'Offline-ready field pack generated by Cloud Gemini',
+    emergencyNumber: parsed.emergencyNumber || '112 / 911',
+    currency: parsed.currency || 'Local Currency',
+    offlineTips: Array.isArray(parsed.offlineTips) ? parsed.offlineTips : [],
+    landmarks: Array.isArray(parsed.landmarks) ? parsed.landmarks : [],
+    phrases: Array.isArray(parsed.phrases) ? parsed.phrases : [],
+    createdAt: Date.now(),
+    source: 'cloud-generated',
+  };
+}

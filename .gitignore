@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build outputs
+dist/
+build/
+.vite/
+*.tsbuildinfo
+
+# Env & secrets (NEVER commit Firebase App Check debug tokens or keys!)
+.env
+.env.local
+.env.*.local
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db
+
+# Android / Gradle (for future native Android app)
+*.iml
+.gradle/
+local.properties
+android/app/google-services.json
