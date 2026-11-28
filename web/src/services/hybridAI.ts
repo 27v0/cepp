@@ -1,5 +1,5 @@
 import { getGenerativeModel, InferenceMode } from 'firebase/ai';
-import { getFirebaseServices } from './firebase';
+import { detectOnDeviceStatus, getFirebaseServices } from './firebase';
 import type { FieldPack, GuideMessage, InferenceOrigin, Landmark } from '../types/cepp';
 
 export interface HybridResult {
@@ -102,6 +102,13 @@ export async function askHybridGuide(
 
   if (ai) {
     try {
+      const nanoStatus = await detectOnDeviceStatus();
+
+      // If offline and on-device model is not yet ready, avoid hanging forever waiting on download
+      if (!isOnline && !options.forceCloud && nanoStatus !== 'available') {
+        throw new Error(`On-device model status is "${nanoStatus}" while offline.`);
+      }
+
       const mode = options.forceCloud
         ? InferenceMode.ONLY_IN_CLOUD
         : !isOnline
@@ -139,8 +146,9 @@ export async function askHybridGuide(
     }
   }
 
-  // Try direct Chrome Prompt API if user hasn't configured Firebase yet or is offline with Gemini Nano
+  // Try direct Chrome Prompt API only if on-device model is already available (prevents hanging)
   try {
+    const nanoStatus = await detectOnDeviceStatus();
     const lm = (
       globalThis as unknown as {
         LanguageModel?: {
@@ -150,7 +158,7 @@ export async function askHybridGuide(
         };
       }
     ).LanguageModel;
-    if (lm && !options.forceCloud) {
+    if (lm && !options.forceCloud && nanoStatus === 'available') {
       const session = await lm.create({
         expectedOutputs: [{ type: 'text', languages: ['en'] }],
       });
