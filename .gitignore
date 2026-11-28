@@ -7,6 +7,7 @@ node_modules/
 dist/
 build/
 .vite/
+.firebase/
 *.tsbuildinfo
 
 # Env & secrets (NEVER commit Firebase App Check debug tokens or keys!)
