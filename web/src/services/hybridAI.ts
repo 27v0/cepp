@@ -94,7 +94,7 @@ export async function askHybridGuide(
 
   const prompt = [
     `You are Cepp, a concise, knowledgeable pocket tour guide for ${pack.destination}.`,
-    `Answer in clear, practical English using the field pack below. Keep answers scannable (short paragraphs or bullets).`,
+    `Answer in the SAME language as the traveler's question (e.g., English, German, Spanish, French, Japanese, or Turkish) using the field pack below. Keep answers clear, practical, and scannable (short paragraphs or bullets).`,
     options.forceCloud
       ? `The traveler requested a DEEP CLOUD PLAN. Provide a structured, detailed itinerary with timing, logistics, and backup options.`
       : `Prioritize fast, accurate field guidance suitable for a traveler walking on-site.`,

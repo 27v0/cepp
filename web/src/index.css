@@ -97,3 +97,28 @@
   border: 3px solid #ffffff;
   box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.25);
 }
+
+@keyframes ceppShimmer {
+  0% {
+    background-position: 120% 0;
+  }
+  100% {
+    background-position: -120% 0;
+  }
+}
+
+.cepp-shimmer-text {
+  background: linear-gradient(
+    90deg,
+    #7a7a7a 0%,
+    #7a7a7a 36%,
+    #111111 50%,
+    #7a7a7a 64%,
+    #7a7a7a 100%
+  );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: ceppShimmer 2.2s linear infinite;
+}

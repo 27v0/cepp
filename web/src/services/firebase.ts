@@ -1,5 +1,9 @@
 import { initializeApp, type FirebaseApp } from 'firebase/app';
-import { initializeAppCheck, ReCaptchaV3Provider, type AppCheck } from 'firebase/app-check';
+import {
+  initializeAppCheck,
+  ReCaptchaEnterpriseProvider,
+  type AppCheck,
+} from 'firebase/app-check';
 import { getAI, GoogleAIBackend, type AI } from 'firebase/ai';
 import type { HybridCapabilities } from '../types/cepp';
 
@@ -37,8 +41,11 @@ export function getFirebaseServices(): {
   if (!appInstance) {
     appInstance = initializeApp(firebaseConfig);
 
-    // Enable App Check debug token mode when configured via env (never hardcoded!)
-    const useDebug = import.meta.env.VITE_FIREBASE_APPCHECK_DEBUG === 'true';
+    // Enable App Check debug token ONLY on localhost when configured via env (never in production!)
+    const isLocalhost =
+      typeof window !== 'undefined' &&
+      (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+    const useDebug = isLocalhost && import.meta.env.VITE_FIREBASE_APPCHECK_DEBUG === 'true';
     const siteKey = (import.meta.env.VITE_FIREBASE_RECAPTCHA_SITE_KEY as string | undefined)?.trim();
 
     if (useDebug) {
@@ -48,7 +55,7 @@ export function getFirebaseServices(): {
     if (siteKey || useDebug) {
       try {
         appCheckInstance = initializeAppCheck(appInstance, {
-          provider: new ReCaptchaV3Provider(
+          provider: new ReCaptchaEnterpriseProvider(
             siteKey || '6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI'
           ),
           isTokenAutoRefreshEnabled: true,
