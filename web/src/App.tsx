@@ -36,8 +36,18 @@ import { GuideTab } from './components/GuideTab';
 import { TranslateTab } from './components/TranslateTab';
 import { ToolsTab } from './components/ToolsTab';
 import { NewPackModal } from './components/NewPackModal';
+import { AccessGate } from './components/AccessGate';
+
+const PREVIEW_PASSCODE = ((import.meta.env.VITE_PREVIEW_PASSCODE as string | undefined) || '').trim();
+const IS_LOCALHOST =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
 
 export default function App() {
+  const [unlocked, setUnlocked] = useState<boolean>(() => {
+    if (!PREVIEW_PASSCODE || IS_LOCALHOST) return true;
+    return typeof sessionStorage !== 'undefined' && sessionStorage.getItem('cepp_preview_unlocked') === '1';
+  });
   const [packs, setPacks] = useState<FieldPack[]>([CAPPADOCIA_PACK]);
   const [activePackId, setActivePackId] = useState<string>(CAPPADOCIA_PACK.id);
   const [activeTab, setActiveTab] = useState<TabId>('explore');
@@ -316,6 +326,10 @@ export default function App() {
     setActivePackId(newPack.id);
     setActiveTab('explore');
   };
+
+  if (!unlocked && PREVIEW_PASSCODE) {
+    return <AccessGate expectedPasscode={PREVIEW_PASSCODE} onUnlock={() => setUnlocked(true)} />;
+  }
 
   return (
     <div className="min-h-screen bg-white pb-24 text-[#222222] sm:pb-16">
