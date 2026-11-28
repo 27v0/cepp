@@ -54,6 +54,16 @@ export interface Activity {
   bestTime?: 'sunrise' | 'morning' | 'afternoon' | 'sunset' | 'evening';
 }
 
+export interface HelpPlace {
+  kind: 'hospital' | 'clinic' | 'police' | 'pharmacy';
+  name: string;
+  lat: number;
+  lng: number;
+  phone?: string;
+  /** Hospital has an emergency department (OSM emergency=yes) */
+  er?: boolean;
+}
+
 export interface LocalTip {
   name: string;
   text: string;
@@ -81,6 +91,8 @@ export interface FieldPack {
   local?: LocalSection[];
   /** Taxi stands from OpenStreetMap, baked into the city file */
   taxiStands?: { name: string; lat: number; lng: number; phone?: string }[];
+  /** Hospitals, clinics, police, pharmacies from OpenStreetMap */
+  helpNearby?: HelpPlace[];
   /** How the friend talks about this city */
   friendVoice?: string;
   /** Date the city file was last hand-checked */

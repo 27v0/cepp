@@ -1,4 +1,4 @@
-import type { Activity, FieldPack, Landmark, LocalSection, Phrase } from '../types/cepp';
+import type { Activity, FieldPack, HelpPlace, Landmark, LocalSection, Phrase } from '../types/cepp';
 
 /**
  * Parses a hand-checked city file (e.g. cities/cappadocia.md) into a FieldPack.
@@ -99,9 +99,25 @@ export function parseCityMarkdown(raw: string): FieldPack {
     .filter(Boolean)
     .map((m) => ({ name: m![1], lat: parseFloat(m![2]), lng: parseFloat(m![3]), phone: m![4] }));
 
+  const helpNearby: HelpPlace[] = bullets(sections['Help nearby'])
+    .map((b) => b.match(/^(hospital|clinic|police|pharmacy)\s*\|\s*(.+?):\s*(-?[\d.]+),\s*(-?[\d.]+)(.*)$/))
+    .filter(Boolean)
+    .map((m) => {
+      const rest = m![5].split('·').map((x) => x.trim()).filter(Boolean);
+      return {
+        kind: m![1] as HelpPlace['kind'],
+        name: m![2].trim(),
+        lat: parseFloat(m![3]),
+        lng: parseFloat(m![4]),
+        phone: rest.find((x) => /\d{3}/.test(x)),
+        er: rest.includes('ER'),
+      };
+    });
+
   return {
     id: meta.id,
     taxiStands,
+    helpNearby,
     destination: meta.name,
     country: meta.country,
     localLanguage: meta.language,

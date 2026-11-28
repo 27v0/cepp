@@ -4,6 +4,7 @@ import type { FieldPack } from '../types/cepp';
 import { fetchCityBriefingInCloud, type BriefingKind, type CityBriefing } from '../services/hybridAI';
 import { packCenter } from '../utils/geo';
 import { LocalGuide } from './LocalGuide';
+import { HelpNearby } from './HelpNearby';
 
 interface ToolsTabProps {
   pack: FieldPack;
@@ -285,6 +286,7 @@ export function ToolsTab({ pack, effectiveOnline, onOpenSos }: ToolsTabProps) {
           </span>
           <ShieldAlert className="h-9 w-9 shrink-0" />
         </button>
+        <HelpNearby pack={pack} />
       </section>
     </div>
   );

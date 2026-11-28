@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Check, Copy, Phone, Volume2, X } from 'lucide-react';
 import type { FieldPack } from '../types/cepp';
-import { bearingDeg, compassWord, formatDistance, haversineKm, useUserLocation } from '../utils/geo';
+import { bearingDeg, compassWord, formatDistance, haversineKm, packCenter, useUserLocation } from '../utils/geo';
+import { nearestHelp } from './HelpNearby';
 
 interface SosCardProps {
   pack: FieldPack;
@@ -48,6 +49,11 @@ export function SosCard({ pack, open, onClose }: SosCardProps) {
     const deg = bearingDeg(best.coordinates, loc.coords);
     return { landmark: best, km: bestKm, deg };
   }, [loc, pack.landmarks]);
+
+  const hospital = useMemo(
+    () => nearestHelp(pack, loc.status === 'ok' ? loc.coords : packCenter(pack), ['hospital']),
+    [pack, loc]
+  );
 
   if (!open) return null;
 
@@ -131,6 +137,21 @@ export function SosCard({ pack, open, onClose }: SosCardProps) {
           <Phone className="h-8 w-8" />
         </a>
         <p className="mt-2 text-xs text-white/80">{pack.emergencyNumber}. Calls to {dialNumber} work on any network, even without your own SIM coverage.</p>
+
+        {hospital && (
+          <div className="mt-4 flex items-center justify-between gap-3 rounded-[22px] bg-white/10 px-5 py-4">
+            <div className="min-w-0">
+              <div className="font-label text-[10px] text-white/75">Nearest hospital{hospital.h.er ? ' · emergency dept.' : ''}</div>
+              <div className="mt-0.5 truncate font-semibold">{hospital.h.name}</div>
+              <div className="font-mono text-xs text-white/80">{formatDistance(hospital.km)} {hospital.dir}</div>
+            </div>
+            {hospital.h.phone && (
+              <a href={`tel:${hospital.h.phone.replace(/[^\d+]/g, '')}`} className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-white px-4 text-xs font-semibold text-[var(--red)]">
+                <Phone className="h-3.5 w-3.5" /> Call
+              </a>
+            )}
+          </div>
+        )}
 
         <section className="mt-6 rounded-[22px] border border-white/35 p-5">
           <div className="font-label text-[10px] text-white/75">Your position · GPS (no signal needed)</div>

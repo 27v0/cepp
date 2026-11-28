@@ -325,6 +325,123 @@ time: morning
 - Konak: 38.62695, 34.71974
 - Ses Taksi: 38.62362, 34.70881
 
+## Help nearby
+
+> Hospitals, clinics, police and pharmacies from OpenStreetMap, fetched 2026-11-28. © OpenStreetMap contributors, ODbL.
+> Format: `- kind | name: lat, lng · phone`. Phone numbers come only from OSM; none are written by AI.
+
+- hospital | Kapadokya Hastanesi: 38.64456, 34.73295 · ER
+- hospital | Versa Hastanesi: 38.63094, 34.73794
+- hospital | Ürgüp Devlet Hastanesi: 38.63248, 34.91273
+- hospital | Nevşehir public hospital: 38.65549, 34.72728
+- hospital | Avanos İlçe Entegre Hastanesi: 38.71191, 34.84509
+- hospital | Ürgüp Devlet Hastanesi: 38.64910, 34.91981 · ER
+- hospital | Gülşehir İlçe Devlet Hastanesi: 38.74807, 34.62214 · +90 384 411 30 06 · ER
+- clinic | Sağlık ocak: 38.64508, 34.83091
+- clinic | 4 nolu sağlık ocaği: 38.62996, 34.71139
+- clinic | Uçhisar Aile Sağlığı Merkezi: 38.62739, 34.80387 · +90 384 219 20 22
+- clinic | Toki Aile Sağlığı Merkezi: 38.60358, 34.69414
+- clinic | sağlık ocağı: 38.24426, 34.94680
+- clinic | Kaymaklı Sağlık Ocağı: 38.46361, 34.75166
+- clinic | Clinic: 38.23965, 34.29971
+- clinic | Sağlıklı Hayat Merkezi: 38.60351, 34.69426
+- police | Police / Jandarma: 38.63226, 34.91190
+- police | Jandarma: 38.64491, 34.83173
+- police | Jandarma: 38.62844, 34.86374
+- police | Jandarna: 38.22015, 34.77812
+- police | Chimney Police Station: 38.67834, 34.85439
+- police | Police: 38.62446, 34.86542
+- police | Police / Jandarma: 38.63971, 34.84587
+- police | Avanos Emniyet Müdürlüğü: 38.71709, 34.84060
+- police | Police / Jandarma: 38.63190, 34.91490
+- police | Tuzköy Jandarma Karakolu: 38.76944, 34.52902
+- police | Police / Jandarma: 38.71969, 34.85231
+- police | Nevşehir İl Emniyet Müdürlüğü Ek Hizmet Binası: 38.63615, 34.71578
+- police | Nevşehir Valilik Lojmanı Polis Noktası: 38.62953, 34.72269
+- police | Gülşehir Kaymakamlık Lojmanı Polis Noktası: 38.74181, 34.62313
+- pharmacy | Bağdatlı Eczanesi: 38.71254, 34.84433 · +90 384 511 52 50
+- pharmacy | Avanos: 38.71289, 34.84466 · +90 384 511 42 42
+- pharmacy | Eczane Kapadokya: 38.64458, 34.83189
+- pharmacy | Pharmacy (eczane): 38.62268, 34.86526
+- pharmacy | Can Eczanesi: 38.71247, 34.84446 · +90 384 511 42 75
+- pharmacy | Aktürk Eczanesi: 38.63119, 34.91383 · +90 384 341 5770
+- pharmacy | Meydan: 38.71926, 34.84769 · +90 384 511 70 50
+- pharmacy | Müge Eczanesi: 38.62961, 34.71134 · +90 384 212 5454
+- pharmacy | Buket Eczanesi: 38.65754, 34.72995
+- pharmacy | Öncül Eczanesi: 38.65755, 34.72987
+- pharmacy | Elif Eczanesi: 38.63129, 34.91318 · +90 384 341 6713
+- pharmacy | Pharmacy (eczane): 38.64407, 34.82878
+- pharmacy | gomeda: 38.59112, 34.88148
+- pharmacy | Uğur Eczanesi: 38.58360, 34.72160
+- pharmacy | Emin Eczanesi: 38.64393, 34.82881
+- pharmacy | Orkun Eczanesi: 38.71241, 34.84457 · +90 384 511 59 33
+- pharmacy | İpek Eczanesi: 38.64510, 34.73310 · +90 384 213 0038
+- pharmacy | Eczane Pharmacy: 38.62414, 34.85929
+- pharmacy | Kervan Eczanesi: 38.63101, 34.91175 · +90 384 341 3086
+- pharmacy | Okgerman Eczanesi: 38.63233, 34.91189 · +90 384 341 8447
+- pharmacy | Hülya Eczanesi: 38.63099, 34.91424 · +90 384 341 4663
+- pharmacy | Atan Eczanesi: 38.63074, 34.91277 · +90 384 341 2227
+- pharmacy | Özkan Eczanesi: 38.63063, 34.91212 · +90 384 341 4480
+- pharmacy | Sağlık Eczanesi: 38.63108, 34.91232 · +90 384 341 7006
+- pharmacy | Güney Eczanesi: 38.63209, 34.91183 · +90 384 341 5044
+- pharmacy | Yaşam Eczanesi: 38.63196, 34.91181 · +90 384 341 7041
+- pharmacy | Ozan Eczanesi: 38.63079, 34.91445 · +90 384 341 7434
+- pharmacy | Aydan Eczanesi: 38.63013, 34.91313 · +90 384 341 2378
+- pharmacy | Ürgüp Eczanesi: 38.63061, 34.91153 · +90 384 341 4452
+- pharmacy | Yeni Eczanesi: 38.37469, 34.73359 · +90 384 381 4041
+- pharmacy | Haliloğlu Eczanesi: 38.37454, 34.73228 · +90 384 381 3091
+- pharmacy | Nazar Eczanesi: 38.37449, 34.73213 · +90 506 860 0780
+- pharmacy | Feralan Eczanesi: 38.37467, 34.73220 · +90 384 381 4278
+- pharmacy | Cebeci Eczanesi: 38.37446, 34.73318 · +90 384 381 2075
+- pharmacy | Onay Bedel Eczanesi: 38.37465, 34.73169 · +90 384 381 4158
+- pharmacy | Kardelen Eczanesi: 38.46358, 34.75099 · +90 384 218 2010
+- pharmacy | Dündarlı Eczanesi: 38.24295, 34.95088 · +90 388 262 4579
+- pharmacy | Alay Eczanesi: 38.25664, 34.70207 · +90 388 271 3402
+- pharmacy | Yazıhüyük Eczanesi: 38.34317, 34.63732 · +90 384 393 6262
+- pharmacy | Ekici Eczanesi: 38.22668, 34.77621 · +90 388 264 5298
+- pharmacy | Okan Eczanesi: 38.30593, 34.68866 · +90 388 273 6343
+- pharmacy | Lokman Eczanesi: 38.42309, 34.36207 · +90 382 434 2324
+- pharmacy | Ihlara Eczanesi: 38.24096, 34.30018 · +90 382 453 7541
+- pharmacy | Güzelyurt Eczanesi: 38.27179, 34.37392 · +90 382 451 2676
+- pharmacy | Gündüz Eczanesi: 38.37513, 34.28419 · +90 382 243 6228
+- pharmacy | Bozkurt Eczanesi: 38.31068, 34.25405 · +90 382 454 5452
+- pharmacy | Cihan Eczanesi: 38.39330, 34.34619 · +90 382 431 3081
+- pharmacy | Pharmacy Eczane Eris: 38.62817, 34.80482
+- pharmacy | Şen Eczanesi: 38.62447, 34.71382 · +90 384 213 0557
+- pharmacy | Uzer Eczanesi: 38.62553, 34.71605 · +90 384 212 3000
+- pharmacy | Onur Eczanesi: 38.62558, 34.71723
+- pharmacy | Derman Eczanesi: 38.62563, 34.71735
+- pharmacy | Pamukçu Eczanesi: 38.62599, 34.71739
+- pharmacy | Dörtkol Eczanesi: 38.62396, 34.70899 · +90 384 214 3031
+- pharmacy | Kübra Eczanesi: 38.62374, 34.70942 · +90 384 212 2555
+- pharmacy | Şifa Eczanesi: 38.64187, 34.71102 · +90 384 213 1517
+- pharmacy | Gül Eczanesi: 38.63351, 34.70929 · +90 384 212 0034
+- pharmacy | Çınar Eczanesi: 38.62640, 34.70692 · +90 384 212 4555
+- pharmacy | Gencer Eczanesi: 38.62526, 34.71488 · +90 384 213 4038
+- pharmacy | Akgün Eczanesi: 38.62539, 34.71487 · +90 384 214 3131
+- pharmacy | Hisar Eczanesi: 38.62573, 34.71499 · +90 384 213 3834
+- pharmacy | Ege Eczanesi: 38.62937, 34.73443 · +90 384 212 0064
+- pharmacy | Gülce Eczanesi: 38.64748, 34.73461 · +90 384 215 5015
+- pharmacy | Cihad Eczanesi: 38.64499, 34.73344 · +90 384 212 1991
+- pharmacy | Bahadır Eczanesi: 38.62433, 34.72582 · +90 384 213 6050
+- pharmacy | Başbuğ Eczanesi: 38.60385, 34.69379 · +90 384 214 2700
+- pharmacy | Güzelyurt Eczanesi: 38.60393, 34.69383 · +90 384 214 4422
+- pharmacy | Tutkun Eczanesi: 38.60408, 34.69424 · +90 501 600 5050
+- pharmacy | Huzur Eczanesi: 38.62680, 34.69748 · +90 535 743 4850
+- pharmacy | Aydın Eczanesi: 38.62670, 34.69767 · +90 530 171 5099
+- pharmacy | Defne Eczanesi: 38.63290, 34.73784 · +90 384 214 4500
+- pharmacy | Rehber Eczanesi: 38.60394, 34.69417 · +90 384 213 2056
+- pharmacy | Cennet Eczanesi: 38.62155, 34.70141 · +90 384 212 0250
+- pharmacy | Arısoy Eczanesi: 38.60400, 34.69420 · +90 384 212 8886
+- pharmacy | Armağan Eczanesi: 38.63079, 34.73744 · +90 384 213 4515
+- pharmacy | Altınoluk Eczanesi: 38.64504, 34.73332 · +90 384 212 4498
+- pharmacy | İnan Eczanesi: 38.64504, 34.73354 · +90 384 213 0521
+- pharmacy | Seçen Eczanesi: 38.61317, 34.70377 · +90 384 214 3099
+- pharmacy | Açıkgöz Eczanesi: 38.62438, 34.71491 · +90 384 212 4198
+- pharmacy | Ergün Eczanesi: 38.63304, 34.73785 · +90 384 213 2198
+- pharmacy | Kara Eczanesi: 38.27784, 34.36956 · +90 552 812 0973
+- pharmacy | ECZANE Göreme: 38.67261, 34.73568
+
 ## Phrases
 
 | id | category | English | Local | Phonetic | Context |
