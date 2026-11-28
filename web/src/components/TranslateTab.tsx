@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ArrowLeftRight, Loader2, Maximize2, Volume2, X } from 'lucide-react';
 import type { FieldPack, PhraseCategory } from '../types/cepp';
 import { translateWithHybridAI, type TranslationResult } from '../services/hybridAI';
+import { FaceToFaceTranslator } from './FaceToFaceTranslator';
 
 interface TranslateTabProps {
   pack: FieldPack;
@@ -18,6 +19,7 @@ const CATEGORIES: { id: 'all' | PhraseCategory; label: string }[] = [
 ];
 
 export function TranslateTab({ pack, simulateOffline }: TranslateTabProps) {
+  const [viewMode, setViewMode] = useState<'phrasebook' | 'conversation'>('phrasebook');
   const [direction, setDirection] = useState<'to-local' | 'to-english'>('to-local');
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -57,8 +59,40 @@ export function TranslateTab({ pack, simulateOffline }: TranslateTabProps) {
     category === 'all' ? pack.phrases : pack.phrases.filter((p) => p.category === category);
 
   return (
-    <div className="space-y-12">
-      {/* Live Offline Translator */}
+    <div className="space-y-8">
+      {/* Mode Switcher: Phrasebook vs 180° Face-to-Face Conversation */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex rounded-full border border-[#DDDDDD] bg-white p-1 text-xs shadow-[0_2px_8px_rgba(0,0,0,0.04)]">
+          <button
+            type="button"
+            onClick={() => setViewMode('phrasebook')}
+            className={`rounded-full px-4 py-1.5 font-semibold transition ${
+              viewMode === 'phrasebook'
+                ? 'bg-[#222222] text-white'
+                : 'text-[#6A6A6A] hover:text-[#222222]'
+            }`}
+          >
+            Phrasebook &amp; Cards
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('conversation')}
+            className={`rounded-full px-4 py-1.5 font-semibold transition ${
+              viewMode === 'conversation'
+                ? 'bg-[#222222] text-white'
+                : 'text-[#6A6A6A] hover:text-[#222222]'
+            }`}
+          >
+            Face-to-Face (180° Split)
+          </button>
+        </div>
+      </div>
+
+      {viewMode === 'conversation' ? (
+        <FaceToFaceTranslator pack={pack} simulateOffline={simulateOffline} />
+      ) : (
+        <>
+          {/* Live Offline Translator */}
       <section className="rounded-2xl border border-[#EAEAEA] bg-white p-6 sm:p-8">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -244,6 +278,8 @@ export function TranslateTab({ pack, simulateOffline }: TranslateTabProps) {
             <div className="text-sm text-[#6E6E6E]">{fullscreenCard.original}</div>
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );

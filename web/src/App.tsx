@@ -346,6 +346,7 @@ export default function App() {
         {activeTab === 'explore' && (
           <ExploreTab
             pack={activePack}
+            effectiveOnline={effectiveOnline}
             onAskAboutLandmark={handleAskAboutLandmark}
             onOpenNewPackModal={() => setShowNewPackModal(true)}
           />

@@ -428,3 +428,72 @@ Include 5 iconic landmarks (especially areas with weak/dead-zone signal if appli
     source: 'cloud-generated',
   };
 }
+
+export interface LiveCityPulse {
+  summary: string;
+  highlights: string[];
+  updatedAt: number;
+  modelLabel: string;
+}
+
+export async function fetchLiveCityPulseInCloud(pack: FieldPack): Promise<LiveCityPulse> {
+  const { ai } = getFirebaseServices();
+  if (!ai) {
+    throw new Error('Configure Firebase AI Logic to fetch live city updates.');
+  }
+
+  const today = new Date().toLocaleDateString('en-US', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+
+  const prompt = `Today is ${today}. Give a concise, practical live traveler briefing for ${pack.destination}, ${pack.country}.
+Include:
+1) Current seasonal weather & daylight / outdoor condition tip${pack.id === 'cappadocia-tr' ? ' (including sunrise hot-air balloon flying conditions if relevant)' : ''}.
+2) 3 short bullet points of timely local events, museum hours, or seasonal tips travelers should know right now.
+Keep it under 120 words total. Return plain text with bullet points starting with "- ".`;
+
+  // Try with Google Search Grounding first, fall back cleanly to standard Cloud Gemini 3.5 Flash
+  try {
+    const model = getGenerativeModel(ai, {
+      mode: InferenceMode.ONLY_IN_CLOUD,
+      inCloudParams: {
+        model: 'gemini-3.5-flash',
+        tools: [{ googleSearch: {} }],
+      },
+    });
+    const result = await model.generateContent(prompt);
+    const raw = result.response.text().trim();
+    const lines = raw.split('\n').map((l) => l.trim()).filter(Boolean);
+    const highlights = lines
+      .filter((l) => /^[-*•]\s+/.test(l))
+      .map((l) => l.replace(/^[-*•]\s+/, ''));
+    const summaryLines = lines.filter((l) => !/^[-*•]\s+/.test(l));
+    return {
+      summary: summaryLines.join(' ') || raw,
+      highlights,
+      updatedAt: Date.now(),
+      modelLabel: 'Gemini 3.5 Flash + Google Search (Cloud)',
+    };
+  } catch {
+    const model = getGenerativeModel(ai, {
+      mode: InferenceMode.ONLY_IN_CLOUD,
+      inCloudParams: { model: 'gemini-3.5-flash' },
+    });
+    const result = await model.generateContent(prompt);
+    const raw = result.response.text().trim();
+    const lines = raw.split('\n').map((l) => l.trim()).filter(Boolean);
+    const highlights = lines
+      .filter((l) => /^[-*•]\s+/.test(l))
+      .map((l) => l.replace(/^[-*•]\s+/, ''));
+    const summaryLines = lines.filter((l) => !/^[-*•]\s+/.test(l));
+    return {
+      summary: summaryLines.join(' ') || raw,
+      highlights,
+      updatedAt: Date.now(),
+      modelLabel: 'Gemini 3.5 Flash (Cloud)',
+    };
+  }
+}

@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import type { FieldPack, Landmark } from '../types/cepp';
+import { CurrencySosWidgets } from './CurrencySosWidgets';
 
 interface ExploreTabProps {
   pack: FieldPack;
+  effectiveOnline: boolean;
   onAskAboutLandmark: (landmark: Landmark) => void;
   onOpenNewPackModal: () => void;
 }
@@ -35,6 +37,7 @@ function SignalStatus({ level }: { level: Landmark['signalWarning'] }) {
 
 export function ExploreTab({
   pack,
+  effectiveOnline,
   onAskAboutLandmark,
   onOpenNewPackModal,
 }: ExploreTabProps) {
@@ -50,6 +53,9 @@ export function ExploreTab({
 
   return (
     <div className="space-y-14">
+      {/* Live Cloud Briefing + Offline Currency Converter + Zero-Signal GPS SOS */}
+      <CurrencySosWidgets pack={pack} effectiveOnline={effectiveOnline} />
+
       {/* Architectural Briefing Strip */}
       <section className="grid gap-6 lg:grid-cols-12">
         <div className="rounded-2xl border border-[#EAEAEA] bg-white p-6 sm:p-8 lg:col-span-8">
