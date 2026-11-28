@@ -348,6 +348,7 @@ export default function App() {
           <ExploreTab
             pack={activePack}
             effectiveOnline={effectiveOnline}
+            onDeviceReady={capabilities.onDeviceStatus === 'available'}
             simulateOffline={simulateOffline}
             onAskAboutLandmark={handleAskAboutLandmark}
             onOpenInGuide={(prompt) => {
@@ -372,6 +373,7 @@ export default function App() {
             messages={messages}
             isLoading={isGuideLoading}
             effectiveOnline={effectiveOnline}
+            onDeviceReady={capabilities.onDeviceStatus === 'available'}
             pendingPrompt={pendingPrompt}
             onConsumePendingPrompt={() => setPendingPrompt(null)}
             onSendMessage={handleSendMessage}

@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Loader2, Send } from 'lucide-react';
+import { ArrowUpRight, Send } from 'lucide-react';
 import type { FieldPack, GuideMessage, InferenceOrigin } from '../types/cepp';
+import { HybridThinkingIndicator } from './HybridThinkingIndicator';
 
 interface GuideTabProps {
   pack: FieldPack;
   messages: GuideMessage[];
   isLoading: boolean;
   effectiveOnline: boolean;
+  onDeviceReady: boolean;
   pendingPrompt?: string | null;
   onConsumePendingPrompt: () => void;
   onSendMessage: (question: string, forceCloud: boolean) => Promise<void>;
@@ -86,6 +88,7 @@ export function GuideTab({
   messages,
   isLoading,
   effectiveOnline,
+  onDeviceReady,
   pendingPrompt,
   onConsumePendingPrompt,
   onSendMessage,
@@ -223,13 +226,19 @@ export function GuideTab({
         )}
 
         {isLoading && (
-          <div className="mx-auto flex max-w-3xl items-center gap-2 text-xs text-[#6E6E6E]">
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#222222]" />
-            <span>
-              {forceCloud && effectiveOnline
-                ? 'Planning with Cloud Gemini 3.5 Flash...'
-                : 'Routing via Firebase AI Logic Hybrid...'}
-            </span>
+          <div className="mx-auto max-w-3xl">
+            <HybridThinkingIndicator
+              destination={pack.destination}
+              mode={
+                forceCloud && effectiveOnline
+                  ? 'cloud'
+                  : !effectiveOnline
+                    ? 'on_device_offline'
+                    : onDeviceReady
+                      ? 'on_device_online'
+                      : 'cloud'
+              }
+            />
           </div>
         )}
         <div ref={bottomRef} />

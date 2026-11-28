@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { ArrowUpRight, Clock, Compass, Loader2, Sparkles } from 'lucide-react';
 import type { FieldPack, InferenceOrigin } from '../types/cepp';
 import { askHybridGuide } from '../services/hybridAI';
+import { HybridThinkingIndicator } from './HybridThinkingIndicator';
 
 interface RouteBuilderProps {
   pack: FieldPack;
   effectiveOnline: boolean;
+  onDeviceReady: boolean;
   simulateOffline: boolean;
   onOpenInGuide: (prompt: string) => void;
 }
@@ -16,6 +18,7 @@ const VIBES = ['Sunset & Views', 'History & Underground', 'Valley Hikes', 'Quiet
 export function RouteBuilder({
   pack,
   effectiveOnline,
+  onDeviceReady,
   simulateOffline,
   onOpenInGuide,
 }: RouteBuilderProps) {
@@ -138,7 +141,24 @@ Build a practical stop-by-stop route using the cached sites in ${pack.destinatio
         </button>
       </div>
 
-      {routeResult && (
+      {loading && (
+        <div className="mt-5">
+          <HybridThinkingIndicator
+            destination={pack.destination}
+            mode={
+              duration === '2 days' && effectiveOnline
+                ? 'cloud'
+                : !effectiveOnline
+                  ? 'on_device_offline'
+                  : onDeviceReady
+                    ? 'on_device_online'
+                    : 'cloud'
+            }
+          />
+        </div>
+      )}
+
+      {routeResult && !loading && (
         <div className="mt-6 space-y-3 rounded-2xl bg-[#F7F7F7] p-5">
           <div className="space-y-1.5 text-sm leading-relaxed text-[#222222] whitespace-pre-wrap">
             {routeResult.text.replace(/\*\*/g, '')}

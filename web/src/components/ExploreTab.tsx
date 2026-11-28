@@ -6,6 +6,7 @@ import { RouteBuilder } from './RouteBuilder';
 interface ExploreTabProps {
   pack: FieldPack;
   effectiveOnline: boolean;
+  onDeviceReady: boolean;
   simulateOffline: boolean;
   onAskAboutLandmark: (landmark: Landmark) => void;
   onOpenInGuide: (prompt: string) => void;
@@ -40,6 +41,7 @@ function SignalStatus({ level }: { level: Landmark['signalWarning'] }) {
 export function ExploreTab({
   pack,
   effectiveOnline,
+  onDeviceReady,
   simulateOffline,
   onAskAboutLandmark,
   onOpenInGuide,
@@ -61,6 +63,7 @@ export function ExploreTab({
       <RouteBuilder
         pack={pack}
         effectiveOnline={effectiveOnline}
+        onDeviceReady={onDeviceReady}
         simulateOffline={simulateOffline}
         onOpenInGuide={onOpenInGuide}
       />

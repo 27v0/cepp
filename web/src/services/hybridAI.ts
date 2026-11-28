@@ -18,7 +18,7 @@ export interface TranslationResult {
   modelLabel: string;
 }
 
-function buildCompactPackContext(pack: FieldPack, query: string): string {
+function buildCompactPackContext(pack: FieldPack, query: string, compact = false): string {
   const q = query.toLowerCase();
   // Rank landmarks by relevance to keep on-device prompt compact & fast
   const scored = pack.landmarks.map((l) => {
@@ -31,20 +31,23 @@ function buildCompactPackContext(pack: FieldPack, query: string): string {
     return { landmark: l, score };
   });
   scored.sort((a, b) => b.score - a.score);
-  const topLandmarks = scored.slice(0, 4).map((s) => s.landmark);
+  const topLandmarks = scored.slice(0, compact ? 2 : 4).map((s) => s.landmark);
 
   const landmarkText = topLandmarks
-    .map(
-      (l) =>
-        `- ${l.name} (${l.localName}, ${l.category}, signal: ${l.signalWarning}, duration: ${l.duration}): ${l.summary} History: ${l.history} Tips: ${l.tips}`
+    .map((l) =>
+      compact
+        ? `- ${l.name} (${l.signalWarning}, ${l.duration}): ${l.summary} ${l.tips}`
+        : `- ${l.name} (${l.localName}, ${l.category}, signal: ${l.signalWarning}, duration: ${l.duration}): ${l.summary} History: ${l.history} Tips: ${l.tips}`
     )
     .join('\n');
 
   return [
-    `Destination: ${pack.destination}, ${pack.country} (Language: ${pack.localLanguage}, Emergency: ${pack.emergencyNumber}, Currency: ${pack.currency}).`,
-    `Key Offline Safety Tips: ${pack.offlineTips.join(' ')}`,
+    `Destination: ${pack.destination}, ${pack.country} (Emergency: ${pack.emergencyNumber}).`,
+    compact ? '' : `Key Offline Safety Tips: ${pack.offlineTips.join(' ')}`,
     `Relevant Spots:\n${landmarkText}`,
-  ].join('\n');
+  ]
+    .filter(Boolean)
+    .join('\n');
 }
 
 function inferSourceFromResponse(
@@ -82,11 +85,11 @@ export async function askHybridGuide(
   const start = performance.now();
   const { ai } = getFirebaseServices();
   const isOnline = !options.simulateOffline && navigator.onLine;
-  const context = buildCompactPackContext(pack, question);
+  const context = buildCompactPackContext(pack, question, !options.forceCloud);
 
   const historySnippet = recentHistory
-    .slice(-4)
-    .map((m) => `${m.role === 'user' ? 'Traveler' : 'Cepp'}: ${m.text.slice(0, 220)}`)
+    .slice(-2)
+    .map((m) => `${m.role === 'user' ? 'User' : 'Cepp'}: ${m.text.slice(0, 140)}`)
     .join('\n');
 
   const prompt = [
