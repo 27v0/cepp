@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import type { FieldPack, Landmark } from '../types/cepp';
-import { CurrencySosWidgets } from './CurrencySosWidgets';
+import { RouteBuilder } from './RouteBuilder';
 
 interface ExploreTabProps {
   pack: FieldPack;
   effectiveOnline: boolean;
+  simulateOffline: boolean;
   onAskAboutLandmark: (landmark: Landmark) => void;
+  onOpenInGuide: (prompt: string) => void;
   onOpenNewPackModal: () => void;
 }
 
@@ -38,7 +40,9 @@ function SignalStatus({ level }: { level: Landmark['signalWarning'] }) {
 export function ExploreTab({
   pack,
   effectiveOnline,
+  simulateOffline,
   onAskAboutLandmark,
+  onOpenInGuide,
   onOpenNewPackModal,
 }: ExploreTabProps) {
   const [expandedId, setExpandedId] = useState<string | null>(pack.landmarks[0]?.id ?? null);
@@ -52,9 +56,14 @@ export function ExploreTab({
   const deadZoneCount = pack.landmarks.filter((l) => l.signalWarning === 'dead-zone').length;
 
   return (
-    <div className="space-y-14">
-      {/* Live Cloud Briefing + Offline Currency Converter + Zero-Signal GPS SOS */}
-      <CurrencySosWidgets pack={pack} effectiveOnline={effectiveOnline} />
+    <div className="space-y-12">
+      {/* Smart "Where should we go?" Route Builder */}
+      <RouteBuilder
+        pack={pack}
+        effectiveOnline={effectiveOnline}
+        simulateOffline={simulateOffline}
+        onOpenInGuide={onOpenInGuide}
+      />
 
       {/* Architectural Briefing Strip */}
       <section className="grid gap-6 lg:grid-cols-12">

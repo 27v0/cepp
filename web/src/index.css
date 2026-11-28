@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
 
 @layer base {
   :root {
@@ -46,4 +47,53 @@
 }
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(34, 34, 34, 0.34);
+}
+
+/* Airbnb-style floating map pills */
+.cepp-map-pill-wrapper {
+  background: transparent;
+  border: none;
+}
+
+.cepp-map-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+  background: #ffffff;
+  color: #222222;
+  border: 1px solid #dddddd;
+  border-radius: 9999px;
+  padding: 5px 11px;
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+  transition: transform 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.cepp-map-pill:hover {
+  transform: translate(-50%, -50%) scale(1.06);
+}
+
+.cepp-map-pill.is-selected {
+  background: #222222;
+  color: #ffffff;
+  border-color: #222222;
+}
+
+.cepp-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+.cepp-user-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #2563eb;
+  border: 3px solid #ffffff;
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.25);
 }

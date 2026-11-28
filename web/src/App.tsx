@@ -31,9 +31,10 @@ import {
 import { BrandCard } from './components/BrandCard';
 import { StatusHeader, type TabId } from './components/StatusHeader';
 import { ExploreTab } from './components/ExploreTab';
+import { MapTab } from './components/MapTab';
 import { GuideTab } from './components/GuideTab';
 import { TranslateTab } from './components/TranslateTab';
-import { JournalTab } from './components/JournalTab';
+import { ToolsTab } from './components/ToolsTab';
 import { NewPackModal } from './components/NewPackModal';
 
 export default function App() {
@@ -347,8 +348,21 @@ export default function App() {
           <ExploreTab
             pack={activePack}
             effectiveOnline={effectiveOnline}
+            simulateOffline={simulateOffline}
             onAskAboutLandmark={handleAskAboutLandmark}
+            onOpenInGuide={(prompt) => {
+              setPendingPrompt(prompt);
+              setActiveTab('guide');
+            }}
             onOpenNewPackModal={() => setShowNewPackModal(true)}
+          />
+        )}
+
+        {activeTab === 'map' && (
+          <MapTab
+            pack={activePack}
+            effectiveOnline={effectiveOnline}
+            onAskAboutLandmark={handleAskAboutLandmark}
           />
         )}
 
@@ -369,11 +383,11 @@ export default function App() {
           <TranslateTab pack={activePack} simulateOffline={simulateOffline} />
         )}
 
-        {activeTab === 'journal' && (
-          <JournalTab
+        {activeTab === 'tools' && (
+          <ToolsTab
             pack={activePack}
-            entries={journal}
             effectiveOnline={effectiveOnline}
+            entries={journal}
             isSyncingQueue={isSyncingQueue}
             onAddEntry={handleAddJournalEntry}
             onSyncQueue={handleSyncQueue}

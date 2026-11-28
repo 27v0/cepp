@@ -1,17 +1,18 @@
 import {
-  Camera,
   Compass,
   Languages,
+  Map as MapIcon,
   MessageSquare,
   Plus,
   Search,
   Wifi,
   WifiOff,
+  Wrench,
 } from 'lucide-react';
 import type { FieldPack, HybridCapabilities } from '../types/cepp';
 import { CeppLogo } from './CeppLogo';
 
-export type TabId = 'explore' | 'guide' | 'translate' | 'journal';
+export type TabId = 'explore' | 'map' | 'guide' | 'translate' | 'tools';
 
 interface StatusHeaderProps {
   packs: FieldPack[];
@@ -46,9 +47,10 @@ export function StatusHeader({
 
   const tabs: { id: TabId; label: string; icon: typeof Compass; count?: number }[] = [
     { id: 'explore', label: 'Explore', icon: Compass },
+    { id: 'map', label: 'Map', icon: MapIcon },
     { id: 'guide', label: 'Guide', icon: MessageSquare },
     { id: 'translate', label: 'Phrasebook', icon: Languages },
-    { id: 'journal', label: 'Field Log', icon: Camera, count: queuedCount || undefined },
+    { id: 'tools', label: 'Tools', icon: Wrench, count: queuedCount || undefined },
   ];
 
   return (
@@ -201,7 +203,7 @@ export function StatusHeader({
         aria-label="Mobile navigation"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-[#EBEBEB] bg-white/95 backdrop-blur-md sm:hidden"
       >
-        <div className="grid grid-cols-4 px-2 py-2">
+        <div className="grid grid-cols-5 px-1 py-2">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
