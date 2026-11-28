@@ -8,6 +8,7 @@ import { useCityMap } from '../services/offlineMap';
 import { useTrip } from '../services/trip';
 import { useFriendSuggestion } from '../services/suggest';
 import { warmGlyphs } from './MapTab';
+import { HoldButton } from './HoldButton';
 
 interface HomeTabProps {
   pack: FieldPack;
@@ -239,6 +240,17 @@ export function HomeTab({
         </div>
       </section>
 
+      {/* TALK — round */}
+      <button
+        type="button"
+        onClick={() => onOpenTab('talk')}
+        aria-label="Talk to locals"
+        className={`${tile} panel flex aspect-square w-full max-h-full flex-col items-center justify-center gap-0.5 self-center justify-self-center !rounded-full`}
+      >
+        <Languages className="h-5 w-5" />
+        <span className="font-label text-[7px] text-[var(--muted)]">Talk</span>
+      </button>
+
       {/* TRIP LIST — progress meter */}
       <button type="button" onClick={onOpenTrip} className={`${tile} panel col-span-2 flex flex-col justify-center gap-1.5 px-4`}>
         <div className="flex items-baseline justify-between">
@@ -252,26 +264,19 @@ export function HomeTab({
         </div>
       </button>
 
-      {/* TALK — round */}
-      <button
-        type="button"
-        onClick={() => onOpenTab('talk')}
-        aria-label="Talk to locals"
-        className={`${tile} panel flex aspect-square w-full max-h-full flex-col items-center justify-center gap-0.5 self-center justify-self-center !rounded-full`}
-      >
-        <Languages className="h-5 w-5" />
-        <span className="font-label text-[7px] text-[var(--muted)]">Talk</span>
-      </button>
-
-      {/* SOS — red dot */}
-      <button
-        type="button"
-        onClick={onOpenSos}
-        aria-label="Emergency SOS card"
-        className={`${tile} flex aspect-square w-full max-h-full items-center justify-center self-center justify-self-center rounded-full bg-[var(--red)] text-white shadow-[0_8px_20px_rgba(215,25,33,0.35)]`}
-      >
-        <span className="font-dot text-[16px] leading-none">SOS</span>
-      </button>
+      {/* SOS — press and hold, so it can't fire from a stray tap */}
+      <div className="relative flex items-center justify-center">
+        <HoldButton
+          label="Emergency SOS card"
+          onConfirm={onOpenSos}
+          className="flex aspect-square w-full max-h-full items-center justify-center rounded-full border-[3px] border-transparent bg-[var(--red)] text-white shadow-[0_8px_20px_rgba(215,25,33,0.35)]"
+        >
+          <span className="flex h-full w-full flex-col items-center justify-center rounded-full bg-[var(--red)]">
+            <span className="font-dot text-[16px] leading-none">SOS</span>
+            <span className="font-label mt-1 text-[6px] text-white/75">Hold</span>
+          </span>
+        </HoldButton>
+      </div>
     </div>
   );
 }

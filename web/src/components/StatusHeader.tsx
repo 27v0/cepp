@@ -48,8 +48,8 @@ export function StatusHeader({
         </div>
       ) : null}
 
-      {/* Bottom dock — always visible, phone-first */}
-      <nav
+      {/* Bottom dock — hidden in the Friend chat, which is a full-screen conversation */}
+      {activeTab !== 'guide' && <nav
         aria-label="Main"
         className="fixed inset-x-0 bottom-0 z-40 px-4 pb-[max(env(safe-area-inset-bottom),12px)]"
       >
@@ -73,7 +73,7 @@ export function StatusHeader({
             );
           })}
         </div>
-      </nav>
+      </nav>}
     </>
   );
 }

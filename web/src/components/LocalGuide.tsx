@@ -1,5 +1,29 @@
 import { useMemo, useState } from 'react';
-import { Phone, RefreshCw } from 'lucide-react';
+import {
+  AlertTriangle,
+  Bike,
+  Bus,
+  Car,
+  CreditCard,
+  Droplets,
+  HandCoins,
+  Landmark,
+  MapPinned,
+  MessageCircle,
+  Phone,
+  Plane,
+  RefreshCw,
+  ShoppingBag,
+  Smartphone,
+  Ticket,
+  Utensils,
+  Camera,
+  Coffee,
+  Footprints,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react';
 import type { FieldPack } from '../types/cepp';
 import { bearingDeg, compassShort, formatDistance, haversineKm, packCenter, useUserLocation } from '../utils/geo';
 
@@ -10,6 +34,41 @@ interface Stand {
   name?: string;
   phone?: string;
 }
+
+// Each topic gets a crop of the painted cover, so the page feels like the hero, not a wiki
+const TOPIC_LOOK: { match: RegExp; icon: LucideIcon; pos: string }[] = [
+  { match: /getting around/i, icon: Bus, pos: '20% 80%' },
+  { match: /apps/i, icon: Smartphone, pos: '85% 30%' },
+  { match: /money/i, icon: Wallet, pos: '50% 60%' },
+  { match: /manners/i, icon: Coffee, pos: '10% 20%' },
+  { match: /fall for/i, icon: AlertTriangle, pos: '70% 90%' },
+];
+const topicLook = (title: string) => TOPIC_LOOK.find((t) => t.match.test(title)) ?? { icon: MapPinned, pos: '50% 50%' };
+
+const ITEM_ICON: [RegExp, LucideIcon][] = [
+  [/minibus|bus/i, Bus],
+  [/taxi/i, Car],
+  [/ride app/i, Smartphone],
+  [/airport|shuttle/i, Plane],
+  [/scooter|atv/i, Bike],
+  [/maps/i, MapPinned],
+  [/yemeksepeti|food/i, Utensils],
+  [/trendyol|grocer/i, ShoppingBag],
+  [/whatsapp/i, MessageCircle],
+  [/card|cash/i, CreditCard],
+  [/tip/i, HandCoins],
+  [/museum pass|pass/i, Ticket],
+  [/atm/i, Landmark],
+  [/mosque/i, Footprints],
+  [/tea/i, Coffee],
+  [/bargain/i, HandCoins],
+  [/photo/i, Camera],
+  [/balloon/i, AlertTriangle],
+  [/shop stop|tour/i, ShoppingBag],
+  [/water/i, Droplets],
+  [/guide/i, Users],
+];
+const itemIcon = (name: string) => ITEM_ICON.find(([re]) => re.test(name))?.[1] ?? MapPinned;
 
 /** Taxi stands come from OpenStreetMap (never from the AI) and are cached for offline use. */
 function useTaxiStands(pack: FieldPack, online: boolean) {
@@ -104,30 +163,54 @@ export function LocalGuide({ pack, effectiveOnline }: { pack: FieldPack; effecti
         )}
       </header>
 
-      <div className="rail -mx-4 mb-3 px-4 !gap-2 sm:-mx-6 sm:px-6" role="tablist" aria-label="Local topics">
-        {sections.map((s, i) => (
-          <button
-            key={s.title}
-            type="button"
-            role="tab"
-            aria-selected={i === active}
-            onClick={() => setActive(i)}
-            className={`h-10 whitespace-nowrap rounded-full px-4 text-[13px] font-semibold transition ${
-              i === active ? 'bg-[var(--ink)] text-white' : 'border border-[var(--rule)] bg-[var(--card)]'
-            }`}
-          >
-            {s.title}
-          </button>
-        ))}
+      {/* Topic tiles: painted crops + icon, like little cards from the hero */}
+      <div className="grid grid-cols-2 gap-2.5" role="tablist" aria-label="Local topics">
+        {sections.map((sec, i) => {
+          const look = topicLook(sec.title);
+          const Icon = look.icon;
+          const on = i === active;
+          return (
+            <button
+              key={sec.title}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              onClick={() => setActive(i)}
+              className={`relative h-[104px] overflow-hidden rounded-[22px] text-left text-white transition ${
+                on ? 'ring-2 ring-[var(--ink)] ring-offset-2 ring-offset-[var(--paper)]' : 'opacity-90 hover:opacity-100'
+              } ${i === sections.length - 1 && sections.length % 2 === 1 ? 'col-span-2' : ''}`}
+            >
+              <img src="/images/cappadocia-cover.jpg" alt="" className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: look.pos }} />
+              <div className={`absolute inset-0 ${on ? 'bg-black/45' : 'bg-black/35'}`} />
+              <div className="relative flex h-full flex-col justify-between p-3.5">
+                <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-[var(--ink)]">
+                  <Icon className="h-[18px] w-[18px]" />
+                </span>
+                <span className="flex items-end justify-between gap-2">
+                  <span className="text-[15px] font-semibold leading-tight">{sec.title}</span>
+                  <span className="font-dot text-[13px] text-white/80">{sec.items.length}</span>
+                </span>
+              </div>
+            </button>
+          );
+        })}
       </div>
 
-      <div className="panel divide-y divide-[var(--rule)]" role="tabpanel">
-        {section.items.map((it) => (
-          <div key={it.name + it.text} className="px-5 py-4">
-            {it.name && <div className="text-[15px] font-semibold">{it.name}</div>}
-            <p className="mt-0.5 text-sm leading-relaxed text-[var(--ink-2)]">{it.text}</p>
-          </div>
-        ))}
+      <div className="panel mt-3 divide-y divide-[var(--rule)]" role="tabpanel">
+        {section.items.map((it) => {
+          const Icon = itemIcon(it.name);
+          return (
+            <div key={it.name + it.text} className="flex gap-3.5 px-4 py-4">
+              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--paper)]">
+                <Icon className="h-[18px] w-[18px]" />
+              </span>
+              <span className="min-w-0">
+                {it.name && <span className="block text-[15px] font-semibold leading-tight">{it.name}</span>}
+                <span className="mt-1 block text-sm leading-relaxed text-[var(--ink-2)]">{it.text}</span>
+              </span>
+            </div>
+          );
+        })}
 
         {isTransport && (
           <div className="px-5 py-4">

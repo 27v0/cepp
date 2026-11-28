@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUp, ArrowUpRight, CalendarDays, RotateCcw } from 'lucide-react';
+import { ArrowUp, CalendarDays, SquarePen, X } from 'lucide-react';
 import type { FieldPack, GuideMessage, InferenceOrigin } from '../types/cepp';
 import { HybridThinkingIndicator } from './HybridThinkingIndicator';
-import { CeppLogo } from './CeppLogo';
 
 interface GuideTabProps {
   pack: FieldPack;
@@ -14,6 +13,7 @@ interface GuideTabProps {
   onConsumePendingPrompt: () => void;
   onSendMessage: (question: string, forceCloud: boolean) => Promise<void>;
   onClearHistory: () => Promise<void>;
+  onClose: () => void;
 }
 
 function FormattedText({ text }: { text: string }) {
@@ -87,6 +87,7 @@ export function GuideTab({
   onConsumePendingPrompt,
   onSendMessage,
   onClearHistory,
+  onClose,
 }: GuideTabProps) {
   const [input, setInput] = useState('');
   const [planMode, setPlanMode] = useState(false);
@@ -134,61 +135,64 @@ export function GuideTab({
   };
 
   return (
-    <div className="flex min-h-[calc(100dvh-11rem)] flex-col">
-      {/* Friend header */}
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <CeppLogo className="h-11 w-11 shrink-0 rounded-[12px]" variant="sky" />
-          <div className="min-w-0">
-            <div className="truncate text-[17px] font-semibold leading-tight">Your friend in {pack.destination}</div>
-            <div className="font-label mt-0.5 inline-flex items-center gap-1.5 text-[9px] text-[var(--muted)]">
-              <span className={`led ${engine.led}`} /> {engine.label}
-            </div>
+    <div className="flex min-h-[100dvh] flex-col">
+      {/* Minimal top bar: close, who you're talking to, new chat */}
+      <div className="sticky top-0 z-20 -mx-4 flex items-center justify-between gap-3 bg-[var(--paper)]/90 px-4 pb-2 pt-[max(env(safe-area-inset-top),12px)] backdrop-blur sm:-mx-6 sm:px-6">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close chat"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[var(--rule)] hover:border-[var(--ink)]"
+        >
+          <X className="h-5 w-5" />
+        </button>
+        <div className="min-w-0 text-center">
+          <div className="truncate text-[15px] font-semibold leading-tight">Your friend in {pack.destination}</div>
+          <div className="font-label mt-0.5 inline-flex items-center gap-1.5 text-[8px] text-[var(--muted)]">
+            <span className={`led ${engine.led}`} /> {engine.label}
           </div>
         </div>
-        {messages.length > 0 && (
-          <button
-            type="button"
-            onClick={onClearHistory}
-            aria-label="Start a new conversation"
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--rule)] text-[var(--muted)] hover:border-[var(--ink)] hover:text-[var(--ink)]"
-          >
-            <RotateCcw className="h-4 w-4" />
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={onClearHistory}
+          disabled={messages.length === 0}
+          aria-label="New conversation"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[var(--rule)] hover:border-[var(--ink)] disabled:opacity-0"
+        >
+          <SquarePen className="h-[18px] w-[18px]" />
+        </button>
       </div>
 
       {/* Conversation */}
-      <div className="flex-1 py-6">
+      <div className="flex-1 pb-6 pt-4">
         {messages.length === 0 ? (
-          <div className="pt-6">
-            <p className="font-editorial text-[38px] leading-[1.02]">
+          <div className="flex min-h-[55dvh] flex-col justify-end">
+            <p className="font-editorial text-[36px] leading-[1.02]">
               Hey, I know {pack.destination} well.
               <span className="italic text-[var(--muted)]"> What are you in the mood for?</span>
             </p>
-            <div className="mt-7 flex flex-col gap-2">
+            <div className="mt-6 grid grid-cols-2 gap-2">
               {suggestions.map((q) => (
                 <button
                   key={q}
                   type="button"
                   onClick={() => send(q)}
-                  className="panel group flex items-center justify-between gap-3 px-4 py-3.5 text-left text-sm font-medium hover:border-[var(--ink)]"
+                  className="panel rounded-[18px] px-3.5 py-3 text-left text-[13px] font-medium leading-snug hover:border-[var(--ink)]"
                 >
-                  <span>{q}</span>
-                  <ArrowUpRight className="h-4 w-4 shrink-0 text-[var(--muted)] group-hover:text-[var(--ink)]" />
+                  {q}
                 </button>
               ))}
             </div>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-6">
             {messages.map((msg) =>
               msg.role === 'user' ? (
-                <div key={msg.id} className="ml-auto w-fit max-w-[85%] rounded-[22px] rounded-br-md bg-[var(--ink)] px-4 py-3 text-[15px] leading-snug text-white">
+                <div key={msg.id} className="ml-auto w-fit max-w-[85%] rounded-[22px] bg-[var(--ink)] px-4 py-2.5 text-[15px] leading-snug text-white">
                   <div className="whitespace-pre-wrap">{msg.text}</div>
                 </div>
               ) : (
-                <div key={msg.id} className="panel max-w-[92%] rounded-bl-md px-4 py-3.5">
+                <div key={msg.id}>
                   {msg.isDeepPlan && <div className="font-label mb-2 text-[9px] text-[var(--red)]">Day plan</div>}
                   <FormattedText text={msg.text} />
                   <OriginMeta source={msg.inferenceSource} latencyMs={msg.latencyMs} />
@@ -199,7 +203,7 @@ export function GuideTab({
         )}
 
         {isLoading && (
-          <div className="mt-4">
+          <div className="mt-5">
             <HybridThinkingIndicator
               destination={pack.destination}
               mode={forceCloud ? 'cloud' : !effectiveOnline ? 'on_device_offline' : onDeviceReady ? 'on_device_online' : 'cloud'}
@@ -209,45 +213,57 @@ export function GuideTab({
         <div ref={bottomRef} />
       </div>
 
-      {/* Composer — sits just above the dock */}
+      {/* Composer — the only thing at the bottom */}
       <form
         onSubmit={(e) => {
           e.preventDefault();
           void send(input);
         }}
-        className="sticky bottom-[calc(max(env(safe-area-inset-bottom),12px)+76px)] z-20"
+        className="sticky bottom-0 z-20 -mx-4 bg-gradient-to-t from-[var(--paper)] via-[var(--paper)] to-transparent px-4 pb-[max(env(safe-area-inset-bottom),14px)] pt-4 sm:-mx-6 sm:px-6"
       >
-        <div className="panel flex items-center gap-2 rounded-full p-1.5 pl-2 shadow-[0_10px_30px_rgba(0,0,0,0.12)]">
-          <button
-            type="button"
-            onClick={() => setPlanMode((m) => !m)}
-            disabled={!effectiveOnline}
-            aria-pressed={planMode}
-            title="Plan my day uses the cloud for a longer, detailed plan"
-            className={`font-label inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3 text-[9px] transition disabled:opacity-40 ${
-              forceCloud ? 'bg-[var(--red)] text-white' : 'border border-[var(--rule)] text-[var(--muted)]'
-            }`}
-          >
-            <CalendarDays className="h-3.5 w-3.5" /> Plan
-          </button>
-          <label className="min-w-0 flex-1">
+        <div className="rounded-[26px] border border-[var(--rule)] bg-[var(--card)] p-2 shadow-[0_10px_30px_rgba(0,0,0,0.10)] focus-within:border-[var(--ink)]">
+          <label className="block">
             <span className="sr-only">Message your friend</span>
-            <input
-              type="text"
+            <textarea
+              rows={1}
               value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder={forceCloud ? 'Plan my day around…' : 'Ask anything…'}
-              className="w-full bg-transparent px-1 text-[15px] outline-none placeholder:text-[var(--muted)]"
+              onChange={(e) => {
+                setInput(e.target.value);
+                e.target.style.height = 'auto';
+                e.target.style.height = `${Math.min(e.target.scrollHeight, 140)}px`;
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  void send(input);
+                }
+              }}
+              placeholder={forceCloud ? 'Plan my day around…' : `Ask about ${pack.destination}…`}
+              className="block max-h-[140px] w-full resize-none bg-transparent px-2.5 pt-1.5 text-[16px] leading-snug outline-none placeholder:text-[var(--muted)]"
             />
           </label>
-          <button
-            type="submit"
-            disabled={!input.trim() || isLoading}
-            aria-label="Send"
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--ink)] text-white disabled:opacity-30"
-          >
-            <ArrowUp className="h-5 w-5" />
-          </button>
+          <div className="mt-1 flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setPlanMode((m) => !m)}
+              disabled={!effectiveOnline}
+              aria-pressed={planMode}
+              title="Plan my day uses the cloud for a longer, detailed plan"
+              className={`font-label inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[9px] transition disabled:opacity-40 ${
+                forceCloud ? 'bg-[var(--red)] text-white' : 'border border-[var(--rule)] text-[var(--muted)]'
+              }`}
+            >
+              <CalendarDays className="h-3.5 w-3.5" /> Plan my day
+            </button>
+            <button
+              type="submit"
+              disabled={!input.trim() || isLoading}
+              aria-label="Send"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[var(--ink)] text-white disabled:opacity-25"
+            >
+              <ArrowUp className="h-5 w-5" />
+            </button>
+          </div>
         </div>
       </form>
     </div>

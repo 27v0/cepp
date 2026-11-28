@@ -112,10 +112,11 @@ export default function App() {
 
   // Home is a single "device face": no scrolling at all
   useEffect(() => {
-    const lock = activeTab === 'home';
+    const lock = activeTab === 'home' || activeTab === 'map';
     document.documentElement.style.overflow = lock ? 'hidden' : '';
     document.body.style.overflow = lock ? 'hidden' : '';
-    if (lock) window.scrollTo(0, 0);
+    // Every screen opens at the top
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, [activeTab]);
 
   // Hardware feel: a tiny haptic tick on every button press (Android Chrome)
@@ -257,7 +258,7 @@ export default function App() {
   }
 
   return (
-    <div className={`min-h-screen text-[var(--ink)] ${activeTab === 'home' ? 'h-[100dvh] overflow-hidden' : 'pb-28'}`}>
+    <div className={`min-h-screen text-[var(--ink)] ${activeTab === 'home' ? 'h-[100dvh] overflow-hidden' : activeTab === 'guide' ? '' : 'pb-28'}`}>
       <StatusHeader
         activeTab={activeTab}
         onSelectTab={setActiveTab}
@@ -266,7 +267,7 @@ export default function App() {
         onTriggerNanoDownload={handleTriggerNanoDownload}
       />
 
-      <main className={`mx-auto max-w-3xl px-4 sm:px-6 ${activeTab === 'home' || activeTab === 'talk' ? '' : 'pt-[max(env(safe-area-inset-top),16px)]'}`}>
+      <main className={`mx-auto max-w-3xl px-4 sm:px-6 ${activeTab === 'home' || activeTab === 'talk' || activeTab === 'guide' || activeTab === 'map' ? '' : 'pt-[max(env(safe-area-inset-top),16px)]'}`}>
         {activeTab === 'home' && (
           <HomeTab
             pack={activePack}
@@ -313,6 +314,7 @@ export default function App() {
             onConsumePendingPrompt={() => setPendingPrompt(null)}
             onSendMessage={handleSendMessage}
             onClearHistory={handleClearHistory}
+            onClose={() => setActiveTab('home')}
           />
         )}
 

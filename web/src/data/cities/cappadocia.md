@@ -328,14 +328,15 @@ time: morning
 ## Help nearby
 
 > Hospitals, clinics, police and pharmacies from OpenStreetMap, fetched 2026-11-28. © OpenStreetMap contributors, ODbL.
-> Format: `- kind | name: lat, lng · phone`. Phone numbers come only from OSM; none are written by AI.
+> Format: `- kind | name: lat, lng · phone`. Phones come from OSM, or for hospitals from the hospital's official website
+> (saglik.gov.tr pages and the private hospitals' own sites), checked 2026-11-28. None are written by AI.
 
-- hospital | Kapadokya Hastanesi: 38.64456, 34.73295 · ER
-- hospital | Versa Hastanesi: 38.63094, 34.73794
-- hospital | Ürgüp Devlet Hastanesi: 38.63248, 34.91273
-- hospital | Nevşehir public hospital: 38.65549, 34.72728
-- hospital | Avanos İlçe Entegre Hastanesi: 38.71191, 34.84509
-- hospital | Ürgüp Devlet Hastanesi: 38.64910, 34.91981 · ER
+- hospital | Kapadokya Hastanesi: 38.64456, 34.73295 · +90 384 212 15 50 · ER
+- hospital | Versa Hastanesi: 38.63094, 34.73794 · +90 384 214 32 32
+- hospital | Ürgüp Devlet Hastanesi: 38.63248, 34.91273 · +90 384 341 40 31
+- hospital | Nevşehir public hospital: 38.65549, 34.72728 · +90 384 228 50 50
+- hospital | Avanos İlçe Entegre Hastanesi: 38.71191, 34.84509 · +90 384 511 40 21
+- hospital | Ürgüp Devlet Hastanesi: 38.64910, 34.91981 · +90 384 341 40 31 · ER
 - hospital | Gülşehir İlçe Devlet Hastanesi: 38.74807, 34.62214 · +90 384 411 30 06 · ER
 - clinic | Sağlık ocak: 38.64508, 34.83091
 - clinic | 4 nolu sağlık ocaği: 38.62996, 34.71139

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Phone } from 'lucide-react';
+import { Navigation, Phone } from 'lucide-react';
 import type { FieldPack, HelpPlace } from '../types/cepp';
 import { bearingDeg, compassShort, formatDistance, haversineKm, packCenter, useUserLocation, type LatLng } from '../utils/geo';
 
@@ -17,8 +17,11 @@ export function nearestHelp(pack: FieldPack, origin: LatLng, kinds: HelpPlace['k
   return (pack.helpNearby ?? [])
     .filter((h) => kinds.includes(h.kind))
     .map((h) => ({ h, km: haversineKm(origin, h), dir: compassShort(bearingDeg(origin, h)) }))
-    // a real ER beats a slightly closer clinic
-    .sort((a, b) => a.km - (a.h.er ? 3 : 0) - (b.km - (b.h.er ? 3 : 0)))[0];
+    // a real ER beats a slightly closer clinic; a place you can call beats one ≤2 km closer
+    .sort((a, b) => {
+      const score = (x: typeof a) => x.km - (x.h.er ? 3 : 0) - (x.h.phone ? 2 : 0);
+      return score(a) - score(b);
+    })[0];
 }
 
 export function HelpNearby({ pack }: { pack: FieldPack }) {
@@ -49,26 +52,33 @@ export function HelpNearby({ pack }: { pack: FieldPack }) {
         const { h, km, dir } = hit!;
         return (
           <div key={key} className="px-5 py-4">
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="font-label text-[9px] text-[var(--red)]">
-                  {KIND[key].label}
-                  {h.er ? ' · Emergency dept.' : ''}
-                </div>
-                <div className="mt-0.5 truncate text-[15px] font-semibold">{h.name}</div>
-                <div className="font-mono text-[11px] text-[var(--muted)]">
-                  {formatDistance(km)} {dir}
-                </div>
+            <div className="min-w-0">
+              <div className="font-label text-[9px] text-[var(--red)]">
+                {KIND[key].label}
+                {h.er ? ' · Emergency dept.' : ''}
               </div>
-              {h.phone ? (
-                <a
-                  href={`tel:${h.phone.replace(/[^\d+]/g, '')}`}
-                  aria-label={`Call ${h.name}`}
-                  className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-[var(--ink)] px-4 text-xs font-semibold text-white"
-                >
-                  <Phone className="h-3.5 w-3.5" /> Call
-                </a>
-              ) : null}
+              <div className="mt-0.5 text-[15px] font-semibold leading-tight">{h.name}</div>
+              <div className="font-mono mt-1 flex flex-wrap gap-x-3 text-[11px] text-[var(--muted)]">
+                <span>{formatDistance(km)} {dir}</span>
+                <span>{h.lat.toFixed(5)}, {h.lng.toFixed(5)}</span>
+                <span>{h.phone ?? 'No number listed'}</span>
+              </div>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <a
+                href={`https://www.google.com/maps/dir/?api=1&destination=${h.lat},${h.lng}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex h-11 items-center justify-center gap-1.5 rounded-full border border-[var(--ink)] text-xs font-semibold"
+              >
+                <Navigation className="h-3.5 w-3.5" /> Directions
+              </a>
+              <a
+                href={`tel:${(h.phone ?? '112').replace(/[^\d+]/g, '')}`}
+                className="inline-flex h-11 items-center justify-center gap-1.5 rounded-full bg-[var(--ink)] text-xs font-semibold text-white"
+              >
+                <Phone className="h-3.5 w-3.5" /> {h.phone ? 'Call' : 'Call 112'}
+              </a>
             </div>
             {KIND[key].note && <p className="mt-2 text-xs leading-relaxed text-[var(--ink-2)]">{KIND[key].note}</p>}
           </div>
