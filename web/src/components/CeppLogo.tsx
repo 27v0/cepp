@@ -30,19 +30,31 @@ export function CeppLogo({ className = 'h-7 w-7', variant = 'sky' }: CeppLogoPro
       aria-hidden="true"
     >
       <defs>
-        <linearGradient id="ceppSkyGrad" x1="80" y1="60" x2="920" y2="940" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#6EA7D2" />
-          <stop offset="48%" stopColor="#E48462" />
-          <stop offset="100%" stopColor="#F7D794" />
-        </linearGradient>
-        <radialGradient id="ceppSunGlow" cx="82%" cy="78%" r="55%">
-          <stop offset="0%" stopColor="#FFF2C6" stopOpacity="0.7" />
-          <stop offset="100%" stopColor="#FFF2C6" stopOpacity="0" />
-        </radialGradient>
+        <clipPath id="ceppRoundedTile">
+          <rect width="1000" height="1000" rx="220" />
+        </clipPath>
+        <filter id="ceppMarkShadow" x="150" y="120" width="700" height="780" filterUnits="userSpaceOnUse">
+          <feDropShadow dx="0" dy="14" stdDeviation="18" floodColor="#181818" floodOpacity="0.28" />
+        </filter>
       </defs>
-      <rect width="1000" height="1000" rx="220" fill="url(#ceppSkyGrad)" />
-      <rect width="1000" height="1000" rx="220" fill="url(#ceppSunGlow)" />
-      <path d={HEX_STAR_PATH} fillRule="evenodd" clipRule="evenodd" fill="#FFFFFF" />
+      <g clipPath="url(#ceppRoundedTile)">
+        <image
+          href="/images/cepp-logo-sky.jpg"
+          x="0"
+          y="0"
+          width="1000"
+          height="1000"
+          preserveAspectRatio="xMidYMid slice"
+        />
+        <rect width="1000" height="1000" fill="#1A1A1A" fillOpacity="0.12" />
+      </g>
+      <path
+        d={HEX_STAR_PATH}
+        fillRule="evenodd"
+        clipRule="evenodd"
+        fill="#FFFFFF"
+        filter="url(#ceppMarkShadow)"
+      />
     </svg>
   );
 }

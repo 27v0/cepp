@@ -9,7 +9,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'icons/icon-192.svg', 'icons/icon-512.svg', 'images/cappadocia-cover.jpg'],
+      includeAssets: ['favicon.svg', 'icons/icon-192.svg', 'icons/icon-512.svg', 'images/cappadocia-cover.jpg', 'images/cepp-logo-sky.jpg'],
       manifest: {
         name: 'Cepp — Offline-First Hybrid AI Pocket Guide',
         short_name: 'Cepp',
