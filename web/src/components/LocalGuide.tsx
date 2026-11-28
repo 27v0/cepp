@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { TopicArt } from './TopicArt';
 import {
   AlertTriangle,
   Bike,
@@ -35,15 +36,15 @@ interface Stand {
   phone?: string;
 }
 
-// Each topic gets a crop of the painted cover, so the page feels like the hero, not a wiki
-const TOPIC_LOOK: { match: RegExp; icon: LucideIcon; pos: string }[] = [
-  { match: /getting around/i, icon: Bus, pos: '20% 80%' },
-  { match: /apps/i, icon: Smartphone, pos: '85% 30%' },
-  { match: /money/i, icon: Wallet, pos: '50% 60%' },
-  { match: /manners/i, icon: Coffee, pos: '10% 20%' },
-  { match: /fall for/i, icon: AlertTriangle, pos: '70% 90%' },
+// Each topic gets its own abstract scene in the hero's colours
+const TOPIC_LOOK: { match: RegExp; icon: LucideIcon; art: number }[] = [
+  { match: /getting around/i, icon: Bus, art: 0 },
+  { match: /apps/i, icon: Smartphone, art: 1 },
+  { match: /money/i, icon: Wallet, art: 2 },
+  { match: /manners/i, icon: Coffee, art: 3 },
+  { match: /fall for/i, icon: AlertTriangle, art: 4 },
 ];
-const topicLook = (title: string) => TOPIC_LOOK.find((t) => t.match.test(title)) ?? { icon: MapPinned, pos: '50% 50%' };
+const topicLook = (title: string) => TOPIC_LOOK.find((t) => t.match.test(title)) ?? { icon: MapPinned, art: 0 };
 
 const ITEM_ICON: [RegExp, LucideIcon][] = [
   [/minibus|bus/i, Bus],
@@ -180,8 +181,8 @@ export function LocalGuide({ pack, effectiveOnline }: { pack: FieldPack; effecti
                 on ? 'ring-2 ring-[var(--ink)] ring-offset-2 ring-offset-[var(--paper)]' : 'opacity-90 hover:opacity-100'
               } ${i === sections.length - 1 && sections.length % 2 === 1 ? 'col-span-2' : ''}`}
             >
-              <img src="/images/cappadocia-cover.jpg" alt="" className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: look.pos }} />
-              <div className={`absolute inset-0 ${on ? 'bg-black/45' : 'bg-black/35'}`} />
+              <TopicArt variant={look.art} className="absolute inset-0 h-full w-full" />
+              <div className={`absolute inset-0 bg-gradient-to-t ${on ? 'from-black/65' : 'from-black/50'} via-transparent to-transparent`} />
               <div className="relative flex h-full flex-col justify-between p-3.5">
                 <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-[var(--ink)]">
                   <Icon className="h-[18px] w-[18px]" />

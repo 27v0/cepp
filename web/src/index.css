@@ -156,37 +156,40 @@
 }
 
 /* Airbnb-style floating map pills */
-.cepp-map-pill-wrapper {
-  background: transparent;
-  border: none;
-}
-
-.cepp-map-pill {
+.cepp-pin {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-  transform: translate(-50%, -50%);
-  background: #f7f6f2;
-  color: #111111;
-  border: 1px solid #111111;
+  gap: 5px;
+  padding: 3px 10px 3px 3px;
   border-radius: 9999px;
-  padding: 5px 11px;
+  background: #f7f6f2;
+  color: #111;
+  border: 1px solid rgba(17, 17, 17, 0.85);
   font-size: 11px;
   font-weight: 700;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
-  transition: transform 0.15s ease, background 0.15s ease, color 0.15s ease;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  transition: transform 0.15s, opacity 0.15s;
 }
-
-.cepp-map-pill:hover {
-  transform: translate(-50%, -50%) scale(1.06);
+.cepp-pin-dot {
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: #111;
+  color: #fff;
 }
-
-.cepp-map-pill.is-selected {
-  background: #d71921;
-  color: #ffffff;
-  border-color: #d71921;
-}
+.cepp-pin-dot img { width: 100%; height: 100%; object-fit: cover; }
+.cepp-pin.is-selected { background: #d71921; border-color: #d71921; color: #fff; transform: scale(1.12); z-index: 2; }
+.cepp-pin.is-selected .cepp-pin-dot { width: 34px; height: 34px; border: 2px solid #fff; }
+.cepp-pin.is-dim { opacity: 0.45; }
+/* far out: icon dots only, except the selected one */
+.pins-far .cepp-pin:not(.is-selected) { padding: 3px; }
+.pins-far .cepp-pin:not(.is-selected) .cepp-pin-label { display: none; }
+.maplibregl-marker:has(.is-selected) { z-index: 3; }
 
 .cepp-dot {
   width: 7px;
@@ -228,3 +231,24 @@
   color: transparent;
   animation: ceppShimmer 2.2s linear infinite;
 }
+
+/* Home hero: bottom corners flare down as negative radii that taper to a point at the screen edge (r = tile radius) */
+.hero-wrap {
+  --r: 26px; --g: 16px;
+  --m: linear-gradient(#000 0 0) top / 100% calc(100% - var(--r)) no-repeat,
+    radial-gradient(circle at 100% 100%, #0000 calc(var(--r) - 0.5px), #000 var(--r)) left bottom / var(--r) var(--r) no-repeat,
+    radial-gradient(circle at 0 100%, #0000 calc(var(--r) - 0.5px), #000 var(--r)) right bottom / var(--r) var(--r) no-repeat;
+  -webkit-mask: var(--m);
+  mask: var(--m);
+  margin-bottom: calc(var(--g) - 10px - var(--r)); /* hero→tile gap = side gutter (grid gap is 10px) */
+}
+@media (min-width: 640px) { .hero-wrap { --g: 24px; } }
+
+/* Discover feed: slow Ken Burns pan so still photos feel like a reel */
+@keyframes reelPan {
+  0% { transform: scale(1.08) translate(0, 0); }
+  50% { transform: scale(1.18) translate(-2.5%, -1.5%); }
+  100% { transform: scale(1.08) translate(0, 0); }
+}
+.reel-pan { animation: reelPan 18s ease-in-out infinite; will-change: transform; }
+@media (prefers-reduced-motion: reduce) { .reel-pan { animation: none; } }

@@ -1,13 +1,11 @@
-import { useMemo } from 'react';
-import { ArrowUp, ArrowUpRight, Download, Languages, Loader2 } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { ArrowUp, ArrowUpRight, Download, Languages, Loader2, Play } from 'lucide-react';
 import type { FieldPack, Landmark } from '../types/cepp';
 import type { TabId } from './StatusHeader';
 import { routesForPack } from '../data/routes';
 import { bearingDeg, compassShort, formatDistance, haversineKm, orderStops, packCenter, useUserLocation } from '../utils/geo';
-import { useCityMap } from '../services/offlineMap';
 import { useTrip } from '../services/trip';
 import { useFriendSuggestion } from '../services/suggest';
-import { warmGlyphs } from './MapTab';
 import { HoldButton } from './HoldButton';
 
 interface HomeTabProps {
@@ -19,21 +17,12 @@ interface HomeTabProps {
   onOpenTrip: () => void;
   onAsk: (prompt: string) => void;
   simulateOffline: boolean;
-  onToggleSimulateOffline: () => void;
+  onToggleSimulateOffline?: () => void;
   onAskAboutLandmark: (l: Landmark) => void;
   onOpenRoute: (themeId: string) => void;
   detectedCity: { name: string; country: string } | null;
   isGeneratingCity: boolean;
   onDownloadDetectedCity: () => void;
-}
-
-function readCache<T>(key: string): T | null {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : null;
-  } catch {
-    return null;
-  }
 }
 
 /** Dot-matrix "voice" glyph, like the Nothing back light. */
@@ -73,7 +62,6 @@ export function HomeTab({
   onOpenTrip,
   onAsk,
   simulateOffline,
-  onToggleSimulateOffline,
   onAskAboutLandmark,
   onOpenRoute,
   detectedCity,
@@ -83,7 +71,6 @@ export function HomeTab({
   const loc = useUserLocation();
   const center = useMemo(() => packCenter(pack), [pack]);
   const origin = loc.status === 'ok' ? loc.coords : center;
-  const cityMap = useCityMap(pack.mapFile);
 
   const nearest = useMemo(() => {
     const list = pack.landmarks
@@ -100,14 +87,44 @@ export function HomeTab({
   const trip = useTrip(pack);
   const suggestion = useFriendSuggestion(pack, origin, trip.done, simulateOffline);
 
-  const wx = readCache<{ now: { t: number } }>(`cepp_wx_${pack.id}`);
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const engine = onDeviceReady ? 'On-device' : effectiveOnline ? 'Cloud' : 'City pack';
 
+  // The home never scrolls, so the first instinctive swipe up pulls the Discover feed in from below
+  const touchY = useRef<{ x: number; y: number; vertical: boolean | null } | null>(null);
+  const [pull, setPull] = useState<{ px: number; settling: boolean } | null>(null);
+  const firstReel = pack.landmarks.find((l) => l.image);
+  const finish = (open: boolean) => {
+    setPull({ px: open ? window.innerHeight : 0, settling: true });
+    setTimeout(() => {
+      setPull(null);
+      if (open) onOpenTab('discover');
+    }, 280);
+  };
+
   return (
     <div
+      onTouchStart={(e) => (touchY.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, vertical: null })}
+      onTouchMove={(e) => {
+        const s = touchY.current;
+        if (!s) return;
+        const dx = e.touches[0].clientX - s.x, dy = s.y - e.touches[0].clientY;
+        if (s.vertical === null && Math.hypot(dx, dy) > 10) s.vertical = Math.abs(dy) > Math.abs(dx) * 1.5;
+        if (s.vertical) setPull({ px: Math.max(0, dy), settling: false });
+      }}
+      onTouchEnd={() => {
+        const was = touchY.current?.vertical;
+        touchY.current = null;
+        if (was && pull) finish(pull.px > 110);
+      }}
+      onWheel={(e) => {
+        if (!pull && e.deltaY > 40 && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+          setPull({ px: 0, settling: true });
+          requestAnimationFrame(() => requestAnimationFrame(() => finish(true)));
+        }
+      }}
       className="grid h-[calc(100dvh-7rem)] min-h-[560px] grid-cols-4 gap-2.5"
       style={{ gridTemplateRows: 'repeat(6, minmax(0, 1fr))' }}
     >
@@ -129,40 +146,17 @@ export function HomeTab({
           </div>
         </section>
       ) : (
-        <section className={`${tile} col-span-4 row-span-2 -mx-4 !rounded-none !rounded-b-[28px] bg-[#2b2a27] text-white sm:-mx-6`}>
+        <section className={`${tile} col-span-4 row-span-2 -mx-4 !rounded-none hero-wrap bg-[#2b2a27] text-white sm:-mx-6`}>
           <img src="/images/cappadocia-cover.jpg" alt="" className="absolute inset-0 h-full w-full object-cover" />
           <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/35" />
-          <div className="relative flex h-full flex-col justify-between px-5 pb-4 pt-[max(env(safe-area-inset-top),16px)] sm:px-7">
-            <div className="flex items-start justify-between gap-2">
-              <button
-                type="button"
-                onClick={onToggleSimulateOffline}
-                aria-pressed={!effectiveOnline}
-                title="Simulate a dead zone"
-                className="font-label inline-flex h-8 items-center gap-1.5 rounded-full bg-black/45 px-3 text-[8px] backdrop-blur"
-              >
-                <span className={`led ${effectiveOnline ? 'led-on' : 'led-red led-blink'}`} />
-                {effectiveOnline ? 'Online' : simulateOffline ? 'Dead zone' : 'Offline'}
-                {wx ? ` · ${Math.round(wx.now.t)}°` : ''}
-              </button>
-              <button
-                type="button"
-                onClick={() => (cityMap.state === 'ready' ? onOpenTab('map') : cityMap.download(warmGlyphs))}
-                disabled={cityMap.state === 'downloading' || (cityMap.state === 'missing' && !effectiveOnline)}
-                className="font-label inline-flex h-8 items-center gap-1.5 rounded-full bg-black/45 px-3 text-[8px] backdrop-blur"
-              >
-                {cityMap.state === 'ready' ? (
-                  <><span className="led led-on" /> Offline ready</>
-                ) : cityMap.state === 'downloading' ? (
-                  <><Loader2 className="h-3 w-3 animate-spin" /> Saving {cityMap.pct}%</>
-                ) : (
-                  <><Download className="h-3 w-3" /> Save offline</>
-                )}
-              </button>
-            </div>
+          <div className="relative flex h-full flex-col justify-between px-5 pb-[42px] pt-[max(env(safe-area-inset-top),16px)] sm:px-7">
+            <div />
             <button type="button" onClick={() => onOpenTab('map')} className="text-left">
               <div className="text-[34px] font-semibold leading-none tracking-[-0.03em]">{pack.destination}</div>
               <div className="font-label mt-1.5 text-[9px] text-white/75">{greeting} · {pack.country}</div>
+            </button>
+            <button type="button" onClick={() => onOpenTab('discover')} className="font-label absolute bottom-[42px] right-5 inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-3.5 text-[9px] text-[var(--ink)] sm:right-7">
+              <Play className="h-3 w-3 fill-current" /> Discover
             </button>
           </div>
         </section>
@@ -195,13 +189,15 @@ export function HomeTab({
           onClick={() => onAskAboutLandmark(nearest.l)}
           className={`${tile} panel-ink col-span-2 row-span-2 flex flex-col justify-between p-4`}
         >
-          <span className="font-label text-[9px] text-white/60">Nearest</span>
+          {nearest.l.image && <img src={nearest.l.image} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+          <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-black/45 to-black/90" />
+          <span className="font-label relative text-[9px] text-white/80">Nearest</span>
           <div className="relative mx-auto aspect-square h-[44%]">
-            <div className="absolute inset-0 rounded-full border border-white/25" />
+            <div className="absolute inset-0 rounded-full border border-white/40 bg-black/20 backdrop-blur-[2px]" />
             {['N', 'E', 'S', 'W'].map((d, i) => (
               <span
                 key={d}
-                className="font-mono absolute text-[8px] text-white/50"
+                className="font-mono absolute text-[8px] text-white/75"
                 style={{ left: `${50 + 60 * Math.sin((i * Math.PI) / 2)}%`, top: `${50 - 60 * Math.cos((i * Math.PI) / 2)}%`, transform: 'translate(-50%,-50%)' }}
               >
                 {d}
@@ -209,9 +205,9 @@ export function HomeTab({
             ))}
             <ArrowUp className="absolute inset-0 m-auto h-[55%] w-[55%] text-[var(--red)]" style={{ transform: `rotate(${nearest.deg}deg)` }} strokeWidth={2.5} />
           </div>
-          <div>
+          <div className="relative">
             <div className="font-dot text-[22px] leading-none">
-              {formatDistance(nearest.km)} <span className="text-[13px] text-white/60">{compassShort(nearest.deg)}</span>
+              {formatDistance(nearest.km)} <span className="text-[13px] text-white/70">{compassShort(nearest.deg)}</span>
             </div>
             <div className="mt-1 truncate text-[13px] font-semibold">{nearest.l.name}</div>
           </div>
@@ -252,16 +248,20 @@ export function HomeTab({
       </button>
 
       {/* TRIP LIST — progress meter */}
-      <button type="button" onClick={onOpenTrip} className={`${tile} panel col-span-2 flex flex-col justify-center gap-1.5 px-4`}>
-        <div className="flex items-baseline justify-between">
-          <span className="font-label text-[8px] text-[var(--muted)]">Your list</span>
-          <span className="font-dot text-[18px] leading-none">{trip.count}<span className="text-[11px] text-[var(--muted)]">/{trip.total}</span></span>
+      <button type="button" onClick={onOpenTrip} className={`${tile} panel col-span-2 flex flex-col justify-center gap-2.5 px-4`}>
+        <div className="flex items-center justify-between gap-2">
+          <span className="truncate text-[14px] font-semibold leading-none tracking-[-0.01em]">{trip.list.title}</span>
+          <span className="font-dot shrink-0 text-[15px] leading-none">{trip.count}<span className="text-[var(--muted)]">/{trip.total}</span></span>
         </div>
-        <div className="flex flex-wrap gap-[3px]" aria-hidden="true">
-          {trip.items.map((it) => (
-            <span key={it.id} className={`h-1.5 w-1.5 rounded-full ${trip.done[it.id] ? 'bg-[var(--red)]' : 'bg-[var(--rule)]'}`} />
+        {/* one segment per item, filling left to right as you tick them off */}
+        <div className="flex h-1.5 gap-[2px] overflow-hidden rounded-full" role="progressbar" aria-valuenow={trip.count} aria-valuemax={trip.total} aria-label={`${trip.list.title} progress`}>
+          {trip.items.map((it, i) => (
+            <span key={it.id} className={`flex-1 transition-colors ${i < trip.count ? 'bg-[var(--red)]' : 'bg-[var(--rule)]'}`} />
           ))}
         </div>
+        <span className="truncate text-[11px] leading-none text-[var(--muted)]">
+          {trip.count === trip.total && trip.total > 0 ? 'All done. Open your wrap' : `Next · ${trip.items.find((it) => !trip.done[it.id])?.title ?? ''}`}
+        </span>
       </button>
 
       {/* SOS — press and hold, so it can't fire from a stray tap */}
@@ -277,6 +277,20 @@ export function HomeTab({
           </span>
         </HoldButton>
       </div>
+      {pull && firstReel && (
+        <div
+          aria-hidden="true"
+          className="fixed inset-x-0 bottom-0 z-50 h-[100dvh] overflow-hidden bg-black"
+          style={{
+            transform: `translateY(${Math.max(0, window.innerHeight - pull.px)}px)`,
+            borderRadius: `${Math.max(0, 28 * (1 - pull.px / window.innerHeight))}px ${Math.max(0, 28 * (1 - pull.px / window.innerHeight))}px 0 0`,
+            transition: pull.settling ? 'transform 0.28s cubic-bezier(.2,.8,.2,1), border-radius 0.28s' : 'none',
+          }}
+        >
+          <img src={firstReel.image} alt="" className="absolute inset-0 h-full w-full scale-[1.08] object-cover" />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-black/40" />
+        </div>
+      )}
     </div>
   );
 }

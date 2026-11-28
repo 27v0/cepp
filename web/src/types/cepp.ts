@@ -87,6 +87,8 @@ export interface FieldPack {
   phrases: Phrase[];
   /** Things to do (the checklist mixes these with places) */
   activities?: Activity[];
+  /** Curated lists from the city file; ids point at places or activities */
+  lists?: { id: string; title: string; blurb: string; ids: string[] }[];
   /** Things only a local would tell you ("Like a local" page + friend context) */
   local?: LocalSection[];
   /** Taxi stands from OpenStreetMap, baked into the city file */

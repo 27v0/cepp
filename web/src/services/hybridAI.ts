@@ -138,7 +138,7 @@ export async function askHybridGuide(
   pack: FieldPack,
   question: string,
   recentHistory: GuideMessage[],
-  options: { forceCloud?: boolean; simulateOffline?: boolean } = {}
+  options: { forceCloud?: boolean; simulateOffline?: boolean; extraContext?: string } = {}
 ): Promise<HybridResult> {
   const start = performance.now();
   const { ai } = getFirebaseServices();
@@ -158,6 +158,7 @@ export async function askHybridGuide(
       ? `The traveler requested a DEEP CLOUD PLAN. Provide a structured, detailed itinerary with timing, logistics, and backup options.`
       : `Prioritize fast, accurate field guidance suitable for a traveler walking on-site.`,
     `\n--- FIELD PACK CONTEXT ---\n${context}`,
+    options.extraContext ? `\n--- PLANNING DATA (computed by the app, trust it) ---\n${options.extraContext}` : '',
     historySnippet ? `\n--- RECENT CHAT ---\n${historySnippet}` : '',
     `\nTraveler question: ${question}`,
   ].join('\n');
@@ -187,7 +188,7 @@ export async function askHybridGuide(
         },
       });
 
-      const result = await withTimeout(model.generateContent(prompt), options.forceCloud ? 45000 : 20000);
+      const result = await withTimeout(model.generateContent(prompt), options.forceCloud ? 45000 : options.extraContext ? 40000 : 20000);
       const response = result.response;
       const text = response.text();
       const origin = inferSourceFromResponse(
@@ -240,8 +241,12 @@ export async function askHybridGuide(
     // Fall through to cached field-pack answer
   }
 
+  // No model at all: still hand back the plan skeleton we computed (road order + drive times)
+  const roads = options.extraContext?.match(/ROAD DISTANCES[^\n]*\n([\s\S]*?)(\n\n|$)/)?.[1];
   return {
-    text: localFallbackAnswer(pack, question),
+    text: roads
+      ? `**Your list in road order** (no AI right now, so here is the efficient order and drive times; ask again when you have signal for a day-by-day plan):\n\n${roads}`
+      : localFallbackAnswer(pack, question),
     inferenceSource: 'local_cache',
     latencyMs: Math.round(performance.now() - start),
     modelLabel: 'Offline Field Pack Cache',
@@ -642,4 +647,115 @@ ${context}`;
   const res = await withTimeout(model.generateContent(prompt), 12000);
   const text = res.response.text().trim().replace(/^["']|["']$/g, '').split('\n')[0];
   return { text, inferenceSource: inferSourceFromResponse(res.response, mode === InferenceMode.ONLY_IN_CLOUD ? 'in_cloud' : 'on_device') };
+}
+
+export interface PlacePick {
+  ids: string[];
+  note: string;
+  inferenceSource: InferenceOrigin;
+}
+
+/** Keyword + nearness fallback so "ask the map" still answers with no model at all. */
+function localPick(pack: FieldPack, request: string, kmFrom: (l: Landmark) => number | null): string[] {
+  const toks = request.toLowerCase().split(/[^a-zçğıöşü0-9]+/i).filter((t) => t.length >= 3);
+  const scored = pack.landmarks.map((l) => {
+    const hay = `${l.name} ${l.localName} ${l.category} ${l.summary} ${l.tags.join(' ')}`.toLowerCase();
+    const s = toks.reduce((n, t) => n + (hay.includes(t) ? 1 : 0), 0);
+    return { l, s, km: kmFrom(l) ?? 0 };
+  });
+  const hits = scored.filter((x) => x.s > 0);
+  return (hits.length ? hits.sort((a, b) => b.s - a.s || a.km - b.km) : scored.sort((a, b) => a.km - b.km))
+    .slice(0, 3)
+    .map((x) => x.l.id);
+}
+
+/**
+ * "Ask the map": the model only CHOOSES from the hand-checked place list and returns ids;
+ * distances, drive times and roads always come from our own data. Nano first, cloud lite, then rules.
+ */
+export async function pickPlacesHybrid(
+  pack: FieldPack,
+  request: string,
+  kmFrom: (l: Landmark) => number | null,
+  simulateOffline = false
+): Promise<PlacePick> {
+  const list = pack.landmarks
+    .map((l) => {
+      const km = kmFrom(l);
+      return `${l.id} | ${l.name} | ${l.category} | ${l.duration}${km !== null ? ` | ${km.toFixed(0)} km away` : ''} | ${l.tags.join(', ')}`;
+    })
+    .join('\n');
+  const prompt = `You are the traveler's local friend in ${pack.destination}. Pick 1 to 4 places from the list that best fit the request, in a sensible visiting order.
+Reply ONLY with JSON: {"ids":["id1","id2"],"note":"one friendly sentence why, max 20 words"}. Write the note in the same language as the Request line (English if unsure). Use only ids from the list.
+
+Places (id | name | category | time needed | distance | tags):
+${list}
+
+Request: ${request}`;
+
+  const { ai } = getFirebaseServices();
+  if (ai) {
+    try {
+      const isOnline = !simulateOffline && navigator.onLine;
+      const nano = await detectOnDeviceStatus();
+      if (!isOnline && nano !== 'available') throw new Error('No model offline');
+      const mode = !isOnline
+        ? InferenceMode.ONLY_ON_DEVICE
+        : nano === 'available'
+          ? InferenceMode.PREFER_ON_DEVICE
+          : InferenceMode.ONLY_IN_CLOUD;
+      const model = getGenerativeModel(ai, {
+        mode,
+        inCloudParams: { model: 'gemini-3.5-flash-lite', generationConfig: { responseMimeType: 'application/json' } },
+      });
+      const res = await withTimeout(model.generateContent(prompt), 15000);
+      const json = JSON.parse(res.response.text().match(/\{[\s\S]*\}/)?.[0] ?? '{}') as { ids?: unknown; note?: unknown };
+      const valid = new Set(pack.landmarks.map((l) => l.id));
+      const ids = (Array.isArray(json.ids) ? json.ids : []).filter((x): x is string => typeof x === 'string' && valid.has(x));
+      if (ids.length) {
+        return {
+          ids: [...new Set(ids)].slice(0, 4),
+          note: typeof json.note === 'string' ? json.note : '',
+          inferenceSource: inferSourceFromResponse(res.response, mode === InferenceMode.ONLY_IN_CLOUD ? 'in_cloud' : 'on_device'),
+        };
+      }
+    } catch (err) {
+      console.warn('[Cepp] map pick fell back to rules:', err);
+    }
+  }
+  return { ids: localPick(pack, request, kmFrom), note: '', inferenceSource: 'local_cache' };
+}
+
+/** Quick starter questions about what the traveler just lingered on, so the chat opens on their interest. */
+export function starterTemplates(seen: Landmark[]): string[] {
+  const [a, b, c] = seen.map((l) => l.name.split('(')[0].trim());
+  return [
+    a && `Is ${a} worth it, and when should I go?`,
+    a && b && `I liked ${a} and ${b}. Can I do both in one day?`,
+    c && `What should I know before visiting ${c}?`,
+    a && `What's good to eat near ${a}?`,
+  ].filter((x): x is string => Boolean(x));
+}
+
+export async function startersHybrid(pack: FieldPack, seen: Landmark[], simulateOffline = false): Promise<string[]> {
+  const { ai } = getFirebaseServices();
+  if (!ai || !seen.length) throw new Error('no AI');
+  const isOnline = !simulateOffline && navigator.onLine;
+  const nano = await detectOnDeviceStatus();
+  if (!isOnline && nano !== 'available') throw new Error('No model offline');
+  const mode = !isOnline ? InferenceMode.ONLY_ON_DEVICE : nano === 'available' ? InferenceMode.PREFER_ON_DEVICE : InferenceMode.ONLY_IN_CLOUD;
+  const model = getGenerativeModel(ai, { mode, inCloudParams: { model: 'gemini-3.5-flash-lite' } });
+  const list = seen.slice(0, 4).map((l, i) => `${i + 1}. ${l.name}: ${l.summary}`).join('\n');
+  const prompt = `A traveler in ${pack.destination} just browsed photos and lingered longest on these places (most interest first):
+${list}
+Write 4 short questions (max 11 words each) THEY would ask a local friend next. At least two must be about place 1. Practical, specific, curious. English. One per line, no numbering, no quotes.`;
+  const res = await withTimeout(model.generateContent(prompt), 10000);
+  const qs = res.response
+    .text()
+    .split('\n')
+    .map((l) => l.replace(/^[-*•\d.)\s]+/, '').replace(/^["']|["']$/g, '').trim())
+    .filter((l) => l.length > 8 && l.length < 90)
+    .slice(0, 4);
+  if (qs.length < 2) throw new Error('weak answer');
+  return qs;
 }

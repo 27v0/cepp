@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Share2, Sparkles, X } from 'lucide-react';
+import { Check, ChevronDown, Minus, Pencil, Plus, Share2, Sparkles, X } from 'lucide-react';
 import type { FieldPack } from '../types/cepp';
 import { useTrip, type TripItem } from '../services/trip';
-import { haversineKm } from '../utils/geo';
+import { haversineKm, useUserLocation } from '../utils/geo';
+import { planContext, type PlanPrefs } from '../services/plan';
+import { CeppLogo } from './CeppLogo';
 
 interface TripSheetProps {
   pack: FieldPack;
   open: boolean;
   onClose: () => void;
+  onPlan: (question: string, context: string) => void;
 }
 
 // ---------- Wrap stats ----------
@@ -225,30 +228,53 @@ function WrappedStory({ pack, wrap, onClose }: { pack: FieldPack; wrap: Wrap; on
 }
 
 // ---------- Checklist sheet ----------
-export function TripSheet({ pack, open, onClose }: TripSheetProps) {
-  const { items, done, toggle, count, total } = useTrip(pack);
+const LIKES = ['Food', 'History', 'Views', 'Walks', 'Photos', 'Wine'];
+
+export function TripSheet({ pack, open, onClose, onPlan }: TripSheetProps) {
+  const trip = useTrip(pack);
+  const { items, done, toggle, count, total, list, lists, pool } = trip;
+  const loc = useUserLocation();
   const [wrapOpen, setWrapOpen] = useState(false);
+  const [picker, setPicker] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [planning, setPlanning] = useState(false);
+  const [prefs, setPrefs] = useState<PlanPrefs>({ days: 2, pace: 'relaxed', likes: [] });
   const wrap = useMemo(() => computeWrap(pack, items, done), [pack, items, done]);
   if (!open) return null;
 
   const acts = items.filter((i) => i.kind === 'activity');
   const places = items.filter((i) => i.kind === 'place');
-  const allDone = count === total;
+  const notIn = pool.filter((i) => !list.itemIds.includes(i.id));
+  const allDone = total > 0 && count === total;
+
+  const plan = () => {
+    const ctx = planContext(pack, items, prefs, loc.status === 'ok' ? loc.coords : null);
+    const q = `Plan my "${list.title}" list: ${prefs.days} ${prefs.days === 1 ? 'day' : 'days'}, ${prefs.pace} pace${prefs.likes.length ? `, I love ${prefs.likes.join(', ').toLowerCase()}` : ''}.`;
+    setPlanning(false);
+    onPlan(q, ctx);
+  };
 
   const row = (it: TripItem) => {
     const on = Boolean(done[it.id]);
     return (
-      <li key={it.id}>
-        <button type="button" onClick={() => toggle(it.id)} aria-pressed={on} className="flex w-full items-center gap-3 py-3 text-left">
-          <span className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 ${on ? 'border-[var(--red)] bg-[var(--red)] text-white' : 'border-[var(--ink)]'}`}>
-            {on && <Check className="h-4 w-4" strokeWidth={3} />}
-          </span>
+      <li key={it.id} className="flex items-center gap-2">
+        <button type="button" onClick={() => !editing && toggle(it.id)} aria-pressed={on} className="flex min-w-0 flex-1 items-center gap-3 py-3 text-left">
+          {!editing && (
+            <span className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 ${on ? 'border-[var(--red)] bg-[var(--red)] text-white' : 'border-[var(--ink)]'}`}>
+              {on && <Check className="h-4 w-4" strokeWidth={3} />}
+            </span>
+          )}
           {it.image && <img src={it.image} alt="" className="h-11 w-11 shrink-0 rounded-xl object-cover" />}
           <span className="min-w-0 flex-1">
-            <span className={`block text-[15px] font-semibold leading-tight ${on ? 'text-[var(--muted)] line-through decoration-[var(--red)]' : ''}`}>{it.title}</span>
+            <span className={`block text-[15px] font-semibold leading-tight ${on && !editing ? 'text-[var(--muted)] line-through decoration-[var(--red)]' : ''}`}>{it.title}</span>
             <span className="mt-0.5 block truncate text-xs text-[var(--muted)]">{it.detail}</span>
           </span>
         </button>
+        {editing && (
+          <button type="button" onClick={() => trip.remove(it.id)} aria-label={`Remove ${it.title}`} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--rule)]">
+            <Minus className="h-4 w-4" />
+          </button>
+        )}
       </li>
     );
   };
@@ -256,16 +282,39 @@ export function TripSheet({ pack, open, onClose }: TripSheetProps) {
   return (
     <>
       <div className="fixed inset-0 z-[60] overflow-y-auto bg-[var(--paper)]" role="dialog" aria-label={`${pack.destination} list`}>
-        <div className="mx-auto max-w-md px-5 pb-32 pt-[max(env(safe-area-inset-top),16px)]">
-          <div className="flex items-start justify-between">
-            <div>
-              <p className="font-label text-[10px] text-[var(--muted)]">Your {pack.destination} list</p>
-              <div className="font-dot mt-1 text-[56px] leading-none">{count}<span className="text-[28px] text-[var(--muted)]">/{total}</span></div>
+        <div className="mx-auto max-w-md px-5 pb-36 pt-[max(env(safe-area-inset-top),16px)]">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <button type="button" onClick={() => setPicker((v) => !v)} aria-expanded={picker} className="font-label inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--rule)] px-3 text-[10px]">
+                {list.title} <ChevronDown className={`h-3.5 w-3.5 transition ${picker ? 'rotate-180' : ''}`} />
+              </button>
+              <div className="font-dot mt-2 text-[56px] leading-none">{count}<span className="text-[28px] text-[var(--muted)]">/{total}</span></div>
+              <p className="mt-1 text-sm text-[var(--ink-2)]">{list.blurb}</p>
             </div>
-            <button type="button" onClick={onClose} aria-label="Close list" className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[var(--rule)]">
-              <X className="h-5 w-5" />
-            </button>
+            <div className="flex shrink-0 gap-2">
+              <button type="button" onClick={() => setEditing((v) => !v)} aria-pressed={editing} aria-label={editing ? 'Done editing' : 'Edit list'} className={`inline-flex h-11 w-11 items-center justify-center rounded-full border ${editing ? 'border-[var(--ink)] bg-[var(--ink)] text-white' : 'border-[var(--rule)]'}`}>
+                {editing ? <Check className="h-5 w-5" /> : <Pencil className="h-[18px] w-[18px]" />}
+              </button>
+              <button type="button" onClick={onClose} aria-label="Close list" className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[var(--rule)]">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
           </div>
+
+          {picker && (
+            <div className="panel mt-4 divide-y divide-[var(--rule)]" role="listbox" aria-label="Choose a list">
+              {lists.map((l) => (
+                <button key={l.id} type="button" role="option" aria-selected={l.id === list.id} onClick={() => { trip.choose(l.id); setPicker(false); }} className="flex w-full items-center gap-3 px-4 py-3 text-left">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[15px] font-semibold">{l.title} <span className="font-dot text-[13px] text-[var(--muted)]">{l.itemIds.length}</span></span>
+                    <span className="block truncate text-xs text-[var(--muted)]">{l.blurb}</span>
+                  </span>
+                  {l.id === list.id && <Check className="h-4 w-4 shrink-0 text-[var(--red)]" />}
+                </button>
+              ))}
+            </div>
+          )}
+
           {/* dot progress, like a device meter */}
           <div className="mt-4 flex flex-wrap gap-1.5" aria-hidden="true">
             {items.map((it) => (
@@ -273,25 +322,93 @@ export function TripSheet({ pack, open, onClose }: TripSheetProps) {
             ))}
           </div>
 
-          <h3 className="font-label mt-8 text-[10px] text-[var(--muted)]">Things to do</h3>
+          {acts.length > 0 && <h3 className="font-label mt-8 text-[10px] text-[var(--muted)]">Things to do</h3>}
           <ul className="divide-y divide-[var(--rule)]">{acts.map(row)}</ul>
-          <h3 className="font-label mt-8 text-[10px] text-[var(--muted)]">Places to see</h3>
+          {places.length > 0 && <h3 className="font-label mt-8 text-[10px] text-[var(--muted)]">Places to see</h3>}
           <ul className="divide-y divide-[var(--rule)]">{places.map(row)}</ul>
+          {items.length === 0 && <p className="mt-8 text-sm text-[var(--muted)]">This list is empty. Tap the pencil to add places.</p>}
+
+          {editing && notIn.length > 0 && (
+            <>
+              <h3 className="font-label mt-8 text-[10px] text-[var(--muted)]">Add to this list</h3>
+              <ul className="divide-y divide-[var(--rule)]">
+                {notIn.map((it) => (
+                  <li key={it.id}>
+                    <button type="button" onClick={() => trip.add(it.id)} className="flex w-full items-center gap-3 py-3 text-left">
+                      {it.image && <img src={it.image} alt="" className="h-11 w-11 shrink-0 rounded-xl object-cover opacity-70" />}
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[15px] font-semibold leading-tight text-[var(--ink-2)]">{it.title}</span>
+                        <span className="mt-0.5 block truncate text-xs text-[var(--muted)]">{it.detail}</span>
+                      </span>
+                      <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--ink)] text-white"><Plus className="h-4 w-4" /></span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </div>
 
-        <div className="fixed inset-x-0 bottom-0 px-5 pb-[max(env(safe-area-inset-bottom),16px)] pt-3">
-          <button
-            type="button"
-            onClick={() => setWrapOpen(true)}
-            disabled={count === 0}
-            className={`mx-auto flex h-14 w-full max-w-md items-center justify-center gap-2 rounded-full text-base font-semibold shadow-[0_10px_30px_rgba(0,0,0,0.2)] disabled:opacity-40 ${
-              allDone ? 'bg-[var(--red)] text-white' : 'bg-[var(--ink)] text-white'
-            }`}
-          >
-            <Sparkles className="h-5 w-5" /> {allDone ? 'Your trip is wrapped. Open it' : 'Preview my wrap'}
-          </button>
+        <div className="fixed inset-x-0 bottom-0 bg-gradient-to-t from-[var(--paper)] via-[var(--paper)] to-transparent px-5 pb-[max(env(safe-area-inset-bottom),16px)] pt-6">
+          <div className="mx-auto flex max-w-md gap-2">
+            <button
+              type="button"
+              onClick={() => setPlanning(true)}
+              disabled={items.length === 0}
+              className="flex h-14 flex-1 items-center justify-center gap-2 rounded-full bg-[var(--ink)] text-base font-semibold text-white shadow-[0_10px_30px_rgba(0,0,0,0.2)] disabled:opacity-40"
+            >
+              <CeppLogo variant="monochrome" className="h-5 w-5" /> Plan it with Cepp
+            </button>
+            <button
+              type="button"
+              onClick={() => setWrapOpen(true)}
+              disabled={count === 0}
+              aria-label="Preview my wrap"
+              className={`inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full disabled:opacity-40 ${allDone ? 'bg-[var(--red)] text-white' : 'border border-[var(--rule)] bg-[var(--card)]'}`}
+            >
+              <Sparkles className="h-5 w-5" />
+            </button>
+          </div>
         </div>
       </div>
+
+      {planning && (
+        <div className="fixed inset-0 z-[65] flex items-end bg-black/40" onClick={() => setPlanning(false)}>
+          <div className="mx-auto w-full max-w-md rounded-t-[28px] bg-[var(--paper)] px-5 pb-[max(env(safe-area-inset-bottom),20px)] pt-5" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Plan settings">
+            <p className="font-label text-[10px] text-[var(--muted)]">Plan {list.title} · {items.length} stops</p>
+            <h3 className="font-editorial mt-1 text-[30px] leading-tight">How long, how fast, what do you love?</h3>
+
+            <p className="font-label mt-5 text-[9px] text-[var(--muted)]">Days</p>
+            <div className="mt-2 flex gap-2">
+              {[1, 2, 3, 4].map((d) => (
+                <button key={d} type="button" onClick={() => setPrefs({ ...prefs, days: d })} aria-pressed={prefs.days === d} className={`font-dot h-11 flex-1 rounded-full text-lg ${prefs.days === d ? 'bg-[var(--ink)] text-white' : 'border border-[var(--rule)]'}`}>{d}</button>
+              ))}
+            </div>
+
+            <p className="font-label mt-5 text-[9px] text-[var(--muted)]">Pace</p>
+            <div className="mt-2 flex gap-2">
+              {(['relaxed', 'full'] as const).map((p) => (
+                <button key={p} type="button" onClick={() => setPrefs({ ...prefs, pace: p })} aria-pressed={prefs.pace === p} className={`h-11 flex-1 rounded-full text-sm font-semibold ${prefs.pace === p ? 'bg-[var(--ink)] text-white' : 'border border-[var(--rule)]'}`}>{p === 'relaxed' ? 'Relaxed' : 'Packed'}</button>
+              ))}
+            </div>
+
+            <p className="font-label mt-5 text-[9px] text-[var(--muted)]">You love</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {LIKES.map((l) => {
+                const on = prefs.likes.includes(l);
+                return (
+                  <button key={l} type="button" aria-pressed={on} onClick={() => setPrefs({ ...prefs, likes: on ? prefs.likes.filter((x) => x !== l) : [...prefs.likes, l] })} className={`h-9 rounded-full px-4 text-sm font-semibold ${on ? 'bg-[var(--red)] text-white' : 'border border-[var(--rule)]'}`}>{l}</button>
+                );
+              })}
+            </div>
+
+            <p className="mt-5 text-xs text-[var(--muted)]">Cepp orders your stops by real road distance, checks the forecast and builds the days. Works offline with the on-device model.</p>
+            <button type="button" onClick={plan} className="mt-4 flex h-14 w-full items-center justify-center gap-2 rounded-full bg-[var(--ink)] text-base font-semibold text-white">
+              <CeppLogo variant="monochrome" className="h-5 w-5" /> Make my plan
+            </button>
+          </div>
+        </div>
+      )}
       {wrapOpen && <WrappedStory pack={pack} wrap={wrap} onClose={() => setWrapOpen(false)} />}
     </>
   );

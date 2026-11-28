@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUp, CalendarDays, SquarePen, X } from 'lucide-react';
-import type { FieldPack, GuideMessage, InferenceOrigin } from '../types/cepp';
+import { ArrowUp, CalendarDays, Map as MapIcon, SquarePen, X } from 'lucide-react';
+import type { FieldPack, GuideMessage, InferenceOrigin, Landmark } from '../types/cepp';
 import { HybridThinkingIndicator } from './HybridThinkingIndicator';
+import { starterTemplates, startersHybrid } from '../services/hybridAI';
 
 interface GuideTabProps {
   pack: FieldPack;
@@ -14,6 +15,28 @@ interface GuideTabProps {
   onSendMessage: (question: string, forceCloud: boolean) => Promise<void>;
   onClearHistory: () => Promise<void>;
   onClose: () => void;
+  onShowOnMap?: (title: string, stops: Landmark[]) => void;
+  /** Arriving from the Discover feed: open on the starter questions even if there is history */
+  freshStart?: boolean;
+  /** Places watched in Discover, longest first: starters are written about these */
+  seenPlaces?: Landmark[];
+  simulateOffline?: boolean;
+}
+
+/** Full name, local name, first two words ("Love Valley"), or a long first word ("Derinkuyu"); short generic words never match alone. */
+function keysFor(l: Landmark): string[] {
+  const w = l.name.split('(')[0].trim().split(/\s+/);
+  return [l.name.split('(')[0].trim(), l.localName, w.slice(0, 2).join(' '), ...(w[0].length >= 7 ? [w[0]] : [])];
+}
+
+/** Places from the city file that an answer names, in the order it names them. */
+function placesIn(text: string, pack: FieldPack): Landmark[] {
+  const t = text.toLowerCase();
+  return pack.landmarks
+    .map((l) => ({ l, i: Math.min(...keysFor(l).map((n) => { const k = t.indexOf(n.toLowerCase()); return k < 0 ? Infinity : k; })) }))
+    .filter((x) => x.i !== Infinity)
+    .sort((a, b) => a.i - b.i)
+    .map((x) => x.l);
 }
 
 function FormattedText({ text }: { text: string }) {
@@ -88,7 +111,23 @@ export function GuideTab({
   onSendMessage,
   onClearHistory,
   onClose,
+  onShowOnMap,
+  freshStart,
+  seenPlaces = [],
+  simulateOffline,
 }: GuideTabProps) {
+  const [aiStarters, setAiStarters] = useState<string[] | null>(null);
+  const seenKey = seenPlaces.map((l) => l.id).join(',');
+  useEffect(() => {
+    setAiStarters(null);
+    if (!seenKey) return;
+    let live = true;
+    startersHybrid(pack, seenPlaces, simulateOffline).then((q) => live && setAiStarters(q)).catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [seenKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [fresh, setFresh] = useState(!!freshStart);
   const [input, setInput] = useState('');
   const [planMode, setPlanMode] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -113,8 +152,8 @@ export function GuideTab({
       ? ORIGIN.on_device
       : ORIGIN.in_cloud;
 
-  const suggestions =
-    pack.id === 'cappadocia-tr'
+  const suggestions = aiStarters ?? (seenPlaces.length ? starterTemplates(seenPlaces) : null) ??
+    (pack.id === 'cappadocia-tr'
       ? [
           'Where do locals eat testi kebab?',
           'Best spot for sunrise balloons tomorrow?',
@@ -125,11 +164,12 @@ export function GuideTab({
           `What should I see first in ${pack.destination}?`,
           `Where do locals eat in ${pack.destination}?`,
           `I have half a day, plan it for me`,
-        ];
+        ]);
 
   const send = async (text: string) => {
     const t = text.trim();
     if (!t || isLoading) return;
+    setFresh(false);
     setInput('');
     await onSendMessage(t, forceCloud);
   };
@@ -165,13 +205,9 @@ export function GuideTab({
 
       {/* Conversation */}
       <div className="flex-1 pb-6 pt-4">
-        {messages.length === 0 ? (
+        {messages.length === 0 || fresh ? (
           <div className="flex min-h-[55dvh] flex-col justify-end">
-            <p className="font-editorial text-[36px] leading-[1.02]">
-              Hey, I know {pack.destination} well.
-              <span className="italic text-[var(--muted)]"> What are you in the mood for?</span>
-            </p>
-            <div className="mt-6 grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               {suggestions.map((q) => (
                 <button
                   key={q}
@@ -195,6 +231,14 @@ export function GuideTab({
                 <div key={msg.id}>
                   {msg.isDeepPlan && <div className="font-label mb-2 text-[9px] text-[var(--red)]">Day plan</div>}
                   <FormattedText text={msg.text} />
+                  {(() => {
+                    const stops = onShowOnMap ? placesIn(msg.text, pack) : [];
+                    return stops.length > 0 ? (
+                      <button type="button" onClick={() => onShowOnMap!(stops.length > 1 ? 'From our chat' : stops[0].name, stops)} className="mt-3 inline-flex h-9 items-center gap-2 rounded-full border border-[var(--rule)] px-3.5 text-xs font-semibold">
+                        <MapIcon className="h-3.5 w-3.5" /> Show {stops.length > 1 ? `${stops.length} places` : 'it'} on the map
+                      </button>
+                    ) : null;
+                  })()}
                   <OriginMeta source={msg.inferenceSource} latencyMs={msg.latencyMs} />
                 </div>
               )

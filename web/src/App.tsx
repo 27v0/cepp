@@ -22,6 +22,7 @@ import { askHybridGuide, generateDestinationPackInCloud } from './services/hybri
 import { StatusHeader, type TabId } from './components/StatusHeader';
 import { HomeTab } from './components/HomeTab';
 import { MapTab } from './components/MapTab';
+import { DiscoverTab } from './components/DiscoverTab';
 import { GuideTab } from './components/GuideTab';
 import { ToolsTab } from './components/ToolsTab';
 import { TalkTab } from './components/TalkTab';
@@ -65,6 +66,9 @@ export default function App() {
   const [detectedCity, setDetectedCity] = useState<{ name: string; country: string } | null>(null);
   const [isGeneratingCity, setIsGeneratingCity] = useState(false);
   const [routeThemeId, setRouteThemeId] = useState<string | null>(null);
+  const [chatFresh, setChatFresh] = useState(false);
+  const [seenPlaces, setSeenPlaces] = useState<Landmark[]>([]);
+  const [chatRoute, setChatRoute] = useState<{ title: string; stops: Landmark[] } | null>(null);
   const [nanoDownloadPct, setNanoDownloadPct] = useState<number | null>(null);
 
   const handleTriggerNanoDownload = useCallback(() => {
@@ -197,7 +201,7 @@ export default function App() {
     setActiveTab('guide');
   };
 
-  const handleSendMessage = async (question: string, forceCloud: boolean) => {
+  const handleSendMessage = async (question: string, forceCloud: boolean, extraContext?: string) => {
     const userMsg: GuideMessage = {
       id: `u-${Date.now()}`,
       packId: activePack.id,
@@ -214,6 +218,7 @@ export default function App() {
       const res = await askHybridGuide(activePack, question, nextHistory, {
         forceCloud,
         simulateOffline,
+        extraContext,
       });
       const aiMsg: GuideMessage = {
         id: `a-${Date.now()}`,
@@ -247,6 +252,7 @@ export default function App() {
   };
 
   const activeRoute = (() => {
+    if (chatRoute) return chatRoute;
     if (!routeThemeId) return null;
     const r = routesForPack(activePack).find((x) => x.theme.id === routeThemeId);
     if (!r) return null;
@@ -261,13 +267,16 @@ export default function App() {
     <div className={`min-h-screen text-[var(--ink)] ${activeTab === 'home' ? 'h-[100dvh] overflow-hidden' : activeTab === 'guide' ? '' : 'pb-28'}`}>
       <StatusHeader
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        onSelectTab={(t) => {
+          setChatFresh(false);
+          setActiveTab(t);
+        }}
         capabilities={capabilities}
         nanoDownloadPct={nanoDownloadPct}
         onTriggerNanoDownload={handleTriggerNanoDownload}
       />
 
-      <main className={`mx-auto max-w-3xl px-4 sm:px-6 ${activeTab === 'home' || activeTab === 'talk' || activeTab === 'guide' || activeTab === 'map' ? '' : 'pt-[max(env(safe-area-inset-top),16px)]'}`}>
+      <main className={`mx-auto max-w-3xl px-4 sm:px-6 ${activeTab === 'home' || activeTab === 'talk' || activeTab === 'guide' || activeTab === 'map' || activeTab === 'discover' ? '' : 'pt-[max(env(safe-area-inset-top),16px)]'}`}>
         {activeTab === 'home' && (
           <HomeTab
             pack={activePack}
@@ -285,6 +294,7 @@ export default function App() {
             onAskAboutLandmark={handleAskAboutLandmark}
             onOpenRoute={(id) => {
               setRouteThemeId(id);
+              setChatRoute(null);
               setActiveTab('map');
             }}
             detectedCity={detectedCity}
@@ -299,7 +309,11 @@ export default function App() {
             effectiveOnline={effectiveOnline}
             onAskAboutLandmark={handleAskAboutLandmark}
             route={activeRoute}
-            onClearRoute={() => setRouteThemeId(null)}
+            onClearRoute={() => {
+              setRouteThemeId(null);
+              setChatRoute(null);
+            }}
+            simulateOffline={simulateOffline}
           />
         )}
 
@@ -315,6 +329,30 @@ export default function App() {
             onSendMessage={handleSendMessage}
             onClearHistory={handleClearHistory}
             onClose={() => setActiveTab('home')}
+            freshStart={chatFresh}
+            seenPlaces={chatFresh ? seenPlaces : []}
+            simulateOffline={simulateOffline}
+            onShowOnMap={(title, stops) => {
+              setChatRoute({ title, stops });
+              setActiveTab('map');
+            }}
+          />
+        )}
+
+        {activeTab === 'discover' && (
+          <DiscoverTab
+            pack={activePack}
+            onClose={() => setActiveTab('home')}
+            onShowOnMap={(l) => {
+              setChatRoute({ title: l.name, stops: [l] });
+              setActiveTab('map');
+            }}
+            onAsk={handleAskAboutLandmark}
+            onFinish={(seen) => {
+              setSeenPlaces(seen);
+              setChatFresh(true);
+              setActiveTab('guide');
+            }}
           />
         )}
 
@@ -331,7 +369,17 @@ export default function App() {
       </main>
 
       <SosCard pack={activePack} open={sosOpen} onClose={() => setSosOpen(false)} />
-      <TripSheet pack={activePack} open={tripOpen} onClose={() => setTripOpen(false)} />
+      <TripSheet
+        pack={activePack}
+        open={tripOpen}
+        onClose={() => setTripOpen(false)}
+        onPlan={(question, context) => {
+          setTripOpen(false);
+          setChatFresh(false);
+          setActiveTab('guide');
+          void handleSendMessage(question, false, context); // lite/on-device: a deep cloud plan takes too long to wait for
+        }}
+      />
 
     </div>
   );

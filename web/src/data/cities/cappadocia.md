@@ -274,6 +274,29 @@ time: morning
 
 3.8 km along the canyon floor, lunch by the water.
 
+## Lists
+
+### Essentials
+id: essentials
+The first-timer's Cappadocia: what a friend would never let you skip.
+- balloon
+- goreme-open-air
+- dark-church
+- derinkuyu
+- testi
+- sunset-rose
+- pasabag
+- uchisar-castle
+
+### Slow & local
+id: slow
+Fewer tickets, more tea: villages, walks and long lunches.
+- mustafapasa
+- ihlara-walk
+- pottery
+- wine
+- love-valley
+
 ## Like a local
 
 ### Getting around

@@ -1,7 +1,8 @@
-import { Compass, Home, Languages, Map as MapIcon, MessageCircle } from 'lucide-react';
+import { Compass, Home, Languages, Map as MapIcon } from 'lucide-react';
 import type { HybridCapabilities } from '../types/cepp';
+import { CeppLogo } from './CeppLogo';
 
-export type TabId = 'home' | 'map' | 'guide' | 'talk' | 'tools';
+export type TabId = 'home' | 'map' | 'guide' | 'talk' | 'tools' | 'discover';
 
 interface StatusHeaderProps {
   activeTab: TabId;
@@ -11,10 +12,12 @@ interface StatusHeaderProps {
   onTriggerNanoDownload: () => void;
 }
 
-const TABS: { id: TabId; label: string; icon: typeof Home }[] = [
+const FriendIcon = ({ className }: { className?: string }) => <CeppLogo variant="monochrome" className={className} />;
+
+const TABS: { id: TabId; label: string; icon: (p: { className?: string }) => React.ReactNode }[] = [
   { id: 'home', label: 'Home', icon: Home },
   { id: 'map', label: 'Map', icon: MapIcon },
-  { id: 'guide', label: 'Friend', icon: MessageCircle },
+  { id: 'guide', label: 'Cepp', icon: FriendIcon },
   { id: 'talk', label: 'Talk', icon: Languages },
   { id: 'tools', label: 'Local', icon: Compass },
 ];
@@ -49,7 +52,7 @@ export function StatusHeader({
       ) : null}
 
       {/* Bottom dock — hidden in the Friend chat, which is a full-screen conversation */}
-      {activeTab !== 'guide' && <nav
+      {activeTab !== 'guide' && activeTab !== 'discover' && <nav
         aria-label="Main"
         className="fixed inset-x-0 bottom-0 z-40 px-4 pb-[max(env(safe-area-inset-bottom),12px)]"
       >

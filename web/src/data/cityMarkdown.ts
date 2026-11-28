@@ -84,6 +84,14 @@ export function parseCityMarkdown(raw: string): FieldPack {
       context: context || undefined,
     }));
 
+  // Curated lists: bullets are place or activity ids
+  const lists = items(sections['Lists']).map(({ title, kv, prose }) => ({
+    id: kv.id ?? title.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+    title,
+    blurb: prose.find((p) => !p.startsWith('- ')) ?? '',
+    ids: prose.filter((p) => p.startsWith('- ')).map((p) => p.slice(2).trim()),
+  }));
+
   const local: LocalSection[] = items(sections['Like a local']).map(({ title, prose }) => ({
     title,
     items: prose
@@ -130,6 +138,7 @@ export function parseCityMarkdown(raw: string): FieldPack {
     friendVoice: (sections["Friend's voice"] ?? '').trim().replace(/\s*\n\s*/g, ' '),
     landmarks,
     activities,
+    lists,
     phrases,
     local,
     createdAt: 0,

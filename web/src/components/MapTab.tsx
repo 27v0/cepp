@@ -1,9 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { layers, namedFlavor } from '@protomaps/basemaps';
-import { ArrowUpRight, Download, List, LocateFixed, X } from 'lucide-react';
-import type { FieldPack, Landmark } from '../types/cepp';
+import { ArrowUpRight, Download, Eye, Footprints, Landmark as Columns, Layers, List, LocateFixed, Mountain, Navigation, Sparkles, Utensils, X } from 'lucide-react';
+import type { FieldPack, InferenceOrigin, Landmark, LandmarkCategory } from '../types/cepp';
+import { roadPath } from '../data/roads';
+import { pickPlacesHybrid } from '../services/hybridAI';
+
+const CAT_ICON: Record<LandmarkCategory, typeof Mountain> = {
+  valley: Mountain,
+  underground: Layers,
+  heritage: Columns,
+  viewpoint: Eye,
+  food: Utensils,
+  trail: Footprints,
+};
+const ORIGIN_LABEL: Record<InferenceOrigin, string> = { on_device: 'On-device AI', in_cloud: 'Cloud AI', local_cache: 'Offline rules' };
 import { bearingDeg, compassShort, formatDistance, haversineKm, packCenter, useUserLocation } from '../utils/geo';
 import { localPmtilesUrl, useCityMap } from '../services/offlineMap';
 
@@ -13,6 +26,7 @@ interface MapTabProps {
   onAskAboutLandmark: (landmark: Landmark) => void;
   route?: { title: string; stops: Landmark[] } | null;
   onClearRoute?: () => void;
+  simulateOffline?: boolean;
 }
 
 const GLYPHS = 'https://protomaps.github.io/basemaps-assets/fonts/{fontstack}/{range}.pbf';
@@ -27,7 +41,13 @@ export function warmGlyphs() {
 }
 
 function buildStyle(pmtilesUrl: string): maplibregl.StyleSpecification {
-  const flavor = { ...namedFlavor('light'), background: '#edece7', earth: '#efeee9', water: '#c9d3d6' };
+  // Quiet greys so our red pins and route carry the colour
+  const flavor = {
+    ...namedFlavor('light'),
+    background: '#edece7', earth: '#efeee9', water: '#cfd6d8', park_a: '#e4e5dc', park_b: '#e4e5dc', wood_a: '#e2e3da', wood_b: '#e2e3da',
+    scrub_a: '#e7e7df', scrub_b: '#e7e7df', glacier: '#f4f4f0', sand: '#ece8dd', buildings: '#dedcd5',
+    highway: '#ffffff', major: '#ffffff', highway_casing_late: '#d6d4cc', major_casing_late: '#d6d4cc',
+  };
   return {
     version: 8,
     glyphs: GLYPHS,
@@ -43,11 +63,15 @@ function buildStyle(pmtilesUrl: string): maplibregl.StyleSpecification {
   };
 }
 
-export function MapTab({ pack, effectiveOnline, onAskAboutLandmark, route, onClearRoute }: MapTabProps) {
+export function MapTab({ pack, effectiveOnline, onAskAboutLandmark, route: themeRoute, onClearRoute, simulateOffline }: MapTabProps) {
+  const [aiPick, setAiPick] = useState<{ title: string; stops: Landmark[]; note: string; source: InferenceOrigin } | null>(null);
+  const [ask, setAsk] = useState('');
+  const [asking, setAsking] = useState(false);
+  const route = aiPick ?? themeRoute ?? null;
+  const road = useMemo(() => (route && route.stops.length > 1 ? roadPath(route.stops) : null), [route]);
   const loc = useUserLocation();
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
-  const markersRef = useRef<maplibregl.Marker[]>([]);
   const meRef = useRef<maplibregl.Marker | null>(null);
 
   const [selectedId, setSelectedId] = useState<string>(pack.landmarks[0]?.id ?? '');
@@ -99,21 +123,27 @@ export function MapTab({ pack, effectiveOnline, onAskAboutLandmark, route, onCle
     [pack.id]
   );
 
-  // 3. Pins
+  // 3. Pins: one element per place, content rendered by React through a portal
+  const [pinEls, setPinEls] = useState<Record<string, HTMLElement>>({});
   useEffect(() => {
     const map = mapRef.current;
-    if (!map) return;
-    markersRef.current.forEach((m) => m.remove());
-    markersRef.current = pack.landmarks.map((l) => {
-      const el = document.createElement('button');
-      el.type = 'button';
-      el.className = `cepp-map-pill ${l.id === selectedId ? 'is-selected' : ''}`;
-      el.style.transform = 'none';
-      el.textContent = l.name.split('(')[0].trim().slice(0, 20);
-      el.addEventListener('click', () => setSelectedId(l.id));
+    if (!map || !mapReady) return;
+    const els: Record<string, HTMLElement> = {};
+    const markers = pack.landmarks.map((l) => {
+      const el = document.createElement('div');
+      els[l.id] = el;
       return new maplibregl.Marker({ element: el }).setLngLat([l.coordinates.lng, l.coordinates.lat]).addTo(map);
     });
-  });
+    setPinEls(els);
+    // labels only when zoomed in; icons alone read better from afar
+    const onZoom = () => map.getContainer().classList.toggle('pins-far', map.getZoom() < 11.3);
+    onZoom();
+    map.on('zoom', onZoom);
+    return () => {
+      map.off('zoom', onZoom);
+      markers.forEach((m) => m.remove());
+    };
+  }, [pack.landmarks, mapReady]);
 
   // 4. Me
   useEffect(() => {
@@ -135,34 +165,59 @@ export function MapTab({ pack, effectiveOnline, onAskAboutLandmark, route, onCle
     const apply = () => {
       if (map.getLayer('route')) map.removeLayer('route');
       if (map.getSource('route')) map.removeSource('route');
+      if (route?.stops.length === 1) {
+        const s = route.stops[0];
+        setSelectedId(s.id);
+        map.flyTo({ center: [s.coordinates.lng, s.coordinates.lat], zoom: 13, duration: 0 });
+      }
       if (!route || route.stops.length < 2) return;
       map.addSource('route', {
         type: 'geojson',
-        data: {
-          type: 'Feature',
-          properties: {},
-          geometry: { type: 'LineString', coordinates: route.stops.map((s) => [s.coordinates.lng, s.coordinates.lat]) },
-        },
+        data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: road!.coords } },
       });
       map.addLayer({
         id: 'route',
         type: 'line',
         source: 'route',
-        paint: { 'line-color': '#d71921', 'line-width': 3, 'line-dasharray': [0.5, 2] },
+        paint: road!.allRoads ? { 'line-color': '#d71921', 'line-width': 4, 'line-opacity': 0.85 } : { 'line-color': '#d71921', 'line-width': 3, 'line-dasharray': [0.5, 2] },
         layout: { 'line-cap': 'round' },
       });
       const b = new maplibregl.LngLatBounds();
-      route.stops.forEach((s) => b.extend([s.coordinates.lng, s.coordinates.lat]));
-      map.fitBounds(b, { padding: { top: 170, left: 50, right: 50, bottom: 230 }, maxZoom: 13 });
+      road!.coords.forEach((c) => b.extend(c));
+      map.fitBounds(b, { padding: { top: 210, left: 50, right: 50, bottom: 270 }, maxZoom: 13 });
     };
     if (map.isStyleLoaded()) apply();
     else map.once('load', apply);
-  }, [route, mapState, mapReady]);
+  }, [route, road, mapState, mapReady]);
 
   const flyTo = (l: Landmark) => {
     setSelectedId(l.id);
     mapRef.current?.flyTo({ center: [l.coordinates.lng, l.coordinates.lat], zoom: 13 });
   };
+
+  const kmFrom = (l: Landmark) => (loc.status === 'ok' ? haversineKm(loc.coords, l.coordinates) : null);
+  const submitAsk = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = ask.trim();
+    if (!q || asking) return;
+    setAsking(true);
+    try {
+      const r = await pickPlacesHybrid(pack, q, kmFrom, simulateOffline);
+      const stops = r.ids.map((id) => pack.landmarks.find((l) => l.id === id)!).filter(Boolean);
+      setAiPick({ title: q, stops, note: r.note, source: r.inferenceSource });
+      if (stops[0]) setSelectedId(stops[0].id);
+      if (stops.length === 1) mapRef.current?.flyTo({ center: [stops[0].coordinates.lng, stops[0].coordinates.lat], zoom: 13 });
+      setAsk('');
+    } finally {
+      setAsking(false);
+    }
+  };
+  const closeRoute = () => {
+    if (aiPick) setAiPick(null);
+    else onClearRoute?.();
+  };
+  const stopNo = (id: string) => (route ? route.stops.findIndex((s) => s.id === id) + 1 : 0);
+  const selKm = selected ? kmFrom(selected) : null;
 
   const sorted = useMemo(() => {
     const o = loc.status === 'ok' ? loc.coords : null;
@@ -175,7 +230,7 @@ export function MapTab({ pack, effectiveOnline, onAskAboutLandmark, route, onCle
     <div className="fixed inset-0 z-0 bg-[var(--paper)]">
       {/* The map is the screen */}
       {mapState === 'ready' ? (
-        <div ref={containerRef} className="absolute inset-0" />
+        <div ref={containerRef} className="h-full w-full" />
       ) : (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-8 text-center">
           <p className="font-label text-[10px] text-[var(--muted)]">Offline map</p>
@@ -207,17 +262,38 @@ export function MapTab({ pack, effectiveOnline, onAskAboutLandmark, route, onCle
         </div>
       )}
 
-      {/* Top overlay: route or city chip */}
+      {pack.landmarks.map((l) => {
+        const el = pinEls[l.id];
+        if (!el) return null;
+        const Icon = CAT_ICON[l.category] ?? Mountain;
+        const n = stopNo(l.id);
+        const sel = l.id === selectedId;
+        return createPortal(
+          <button type="button" onClick={() => setSelectedId(l.id)} className={`cepp-pin ${sel ? 'is-selected' : ''} ${route && !n ? 'is-dim' : ''}`} aria-label={l.name}>
+            <span className="cepp-pin-dot">{n ? <span className="font-dot text-[13px] leading-none">{n}</span> : sel && l.image ? <img src={l.image} alt="" /> : <Icon className="h-3.5 w-3.5" />}</span>
+            <span className="cepp-pin-label">{l.name.split('(')[0].trim()}</span>
+          </button>,
+          el,
+          l.id
+        );
+      })}
+
+      {/* Top overlay: route or ask bar */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 px-4 pt-[max(env(safe-area-inset-top),14px)]">
         {route ? (
           <div className="panel-ink pointer-events-auto mx-auto max-w-md p-4 shadow-[0_12px_30px_rgba(0,0,0,0.25)]">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="font-label text-[9px] text-white/60">Route · {route.stops.length} stops</p>
+                <p className="font-label text-[9px] text-white/60">
+                  {aiPick ? `${ORIGIN_LABEL[aiPick.source]} · ` : 'Route · '}
+                  {route.stops.length} {route.stops.length === 1 ? 'stop' : 'stops'}
+                  {road && road.allRoads ? ` · ${road.km} km · ~${road.min} min drive` : ''}
+                </p>
                 <h3 className="truncate text-lg font-semibold">{route.title}</h3>
+                {aiPick?.note && <p className="mt-0.5 line-clamp-2 text-xs text-white/75">{aiPick.note}</p>}
               </div>
-              {onClearRoute && (
-                <button type="button" onClick={onClearRoute} aria-label="Close route" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/30">
+              {(aiPick || onClearRoute) && (
+                <button type="button" onClick={closeRoute} aria-label="Close route" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/30">
                   <X className="h-4 w-4" />
                 </button>
               )}
@@ -232,11 +308,19 @@ export function MapTab({ pack, effectiveOnline, onAskAboutLandmark, route, onCle
             </div>
           </div>
         ) : (
-          <div className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-[var(--card)]/95 px-4 py-2.5 shadow-[0_6px_18px_rgba(0,0,0,0.12)] backdrop-blur">
-            <span className={`led ${mapState === 'ready' ? 'led-on' : 'led-off'}`} />
-            <span className="text-sm font-semibold">{pack.destination}</span>
-            <span className="font-label text-[8px] text-[var(--muted)]">{mapState === 'ready' ? 'Offline map' : 'Not saved'}</span>
-          </div>
+          <form onSubmit={submitAsk} className="pointer-events-auto mr-12 flex h-12 max-w-md items-center gap-2 rounded-full bg-[var(--card)]/95 pl-4 pr-1.5 shadow-[0_6px_18px_rgba(0,0,0,0.12)] backdrop-blur">
+            <span className={`led shrink-0 ${mapState === 'ready' ? 'led-on' : 'led-off'}`} title={mapState === 'ready' ? 'Offline map saved' : 'Map not saved'} />
+            <input
+              value={ask}
+              onChange={(e) => setAsk(e.target.value)}
+              placeholder={`Ask your friend: quiet sunset in ${pack.destination}?`}
+              aria-label="Ask the map"
+              className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[var(--muted)]"
+            />
+            <button type="submit" disabled={!ask.trim() || asking} aria-label="Find places" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--ink)] text-white disabled:opacity-30">
+              <Sparkles className={`h-4 w-4 ${asking ? 'animate-pulse' : ''}`} />
+            </button>
+          </form>
         )}
       </div>
 
@@ -270,10 +354,22 @@ export function MapTab({ pack, effectiveOnline, onAskAboutLandmark, route, onCle
                 <div className="panel flex items-center gap-3 p-3 shadow-[0_12px_32px_rgba(0,0,0,0.16)]">
                   {selected.image && <img src={selected.image} alt="" className="h-16 w-16 shrink-0 rounded-2xl object-cover" />}
                   <div className="min-w-0 flex-1">
-                    <div className="font-label text-[8px] text-[var(--muted)]">{selected.category} · {selected.duration}</div>
+                    <div className="font-label text-[8px] text-[var(--muted)]">
+                      {selected.category} · {selected.duration}
+                      {selKm !== null && ` · ${formatDistance(selKm)} ${loc.status === 'ok' ? compassShort(bearingDeg(loc.coords, selected.coordinates)) : ''}`}
+                    </div>
                     <h3 className="truncate text-[15px] font-semibold">{selected.name}</h3>
                     <p className="line-clamp-1 text-xs text-[var(--ink-2)]">{selected.summary}</p>
                   </div>
+                  <a
+                    href={`https://www.google.com/maps/dir/?api=1&destination=${selected.coordinates.lat},${selected.coordinates.lng}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={`Directions to ${selected.name}`}
+                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--rule)]"
+                  >
+                    <Navigation className="h-4 w-4" />
+                  </a>
                   <button type="button" onClick={() => onAskAboutLandmark(selected)} className="inline-flex h-10 shrink-0 items-center gap-1 rounded-full bg-[var(--ink)] px-3.5 text-xs font-semibold text-white">
                     Ask <ArrowUpRight className="h-3.5 w-3.5" />
                   </button>
