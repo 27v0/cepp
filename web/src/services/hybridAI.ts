@@ -62,18 +62,54 @@ function inferSourceFromResponse(
 
 function localFallbackAnswer(pack: FieldPack, question: string): string {
   const q = question.toLowerCase();
-  const matched: Landmark | undefined = pack.landmarks.find(
-    (l) =>
-      q.includes(l.name.toLowerCase().split(' ')[0]) ||
-      q.includes(l.localName.toLowerCase().split(' ')[0]) ||
-      l.tags.some((t) => q.includes(t.toLowerCase()))
-  );
 
-  if (matched) {
-    return `**${matched.name}** (${matched.localName})\n\n${matched.summary}\n\n**History:** ${matched.history}\n\n**Field Tip (${matched.signalWarning} signal):** ${matched.tips}`;
+  // 1. Score all landmarks by name, localName, tags, summary & category keywords
+  const tokens = q.split(/[^a-zçğıöşü0-9]+/i).filter((t) => t.length >= 3);
+  let bestLandmark: Landmark | undefined;
+  let bestScore = 0;
+
+  for (const l of pack.landmarks) {
+    let score = 0;
+    const haystack =
+      `${l.name} ${l.localName} ${l.category} ${l.summary} ${l.history} ${l.tips} ${l.tags.join(' ')}`.toLowerCase();
+    if (q.includes(l.name.toLowerCase()) || q.includes(l.localName.toLowerCase())) score += 20;
+    for (const tok of tokens) {
+      if (l.name.toLowerCase().includes(tok) || l.localName.toLowerCase().includes(tok)) score += 6;
+      else if (l.tags.some((t) => t.toLowerCase().includes(tok))) score += 4;
+      else if (haystack.includes(tok)) score += 1;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      bestLandmark = l;
+    }
   }
 
-  return `**${pack.destination} Offline Field Pack** (${pack.landmarks.length} cached sites & ${pack.phrases.length} phrases ready with zero signal).\n\n**Key Field Tips:**\n• ${pack.offlineTips.slice(0, 3).join('\n• ')}\n\n*You are currently offline without an active on-device model. Ask about any cached site by name (e.g. ${pack.landmarks.slice(0, 3).map((l) => l.name).join(', ')}), or reconnect briefly for Cloud Gemini.*`;
+  if (bestLandmark && bestScore >= 4) {
+    return `**${bestLandmark.name}** (${bestLandmark.localName})\n\n${bestLandmark.summary}\n\n**History:** ${bestLandmark.history}\n\n**Field Tip (${bestLandmark.signalWarning} signal):** ${bestLandmark.tips}`;
+  }
+
+  // 2. Match emergency / practical survival intents
+  if (/(emergency|sos|help|lost|acil|yardım|kaybol|112|police|ambulance)/i.test(q)) {
+    return `**Emergency in ${pack.destination}**\n\n• **Emergency Number:** ${pack.emergencyNumber}\n• **Tip:** Open the **Tools** tab to grab your exact satellite GPS coordinates (works with zero mobile signal) and copy a bilingual SOS SMS.`;
+  }
+
+  if (/(balloon|balon|sunrise|gün doğumu|weather|wind)/i.test(q)) {
+    return `**Hot-Air Balloons & Sunrise in ${pack.destination}**\n\n• Balloons launch at sunrise only when wind is calm (check civil aviation green-flag status the evening before).\n• Best sunrise viewpoints: **Love Valley** upper ridge, **Uçhisar Castle**, and **Rose & Red Valley** ridges.`;
+  }
+
+  if (/(money|cash|currency|lira|try|atm|card|para|kur)/i.test(q)) {
+    return `**Currency in ${pack.destination} (${pack.currency})**\n\n• Keep small cash for village tea stops, dolmuş minibuses, and valley parking.\n• Open the **Tools** tab to use the **Offline Currency Converter** with cached exchange rates.`;
+  }
+
+  if (/(phrase|translate|turkish|say|language|çevir|türkçe|taxi|taksi)/i.test(q)) {
+    const sample = pack.phrases
+      .slice(0, 3)
+      .map((p) => `• **${p.english}** → ${p.local} (*${p.phonetic}*)`)
+      .join('\n');
+    return `**Quick Offline ${pack.localLanguage} Phrases**\n\n${sample}\n\nOpen the **Phrasebook** tab for full-screen Show Cards and Face-to-Face mode.`;
+  }
+
+  return `**${pack.destination} Offline Field Pack** (${pack.landmarks.length} cached sites & ${pack.phrases.length} phrases ready with zero signal).\n\n**Key Field Tips:**\n• ${pack.offlineTips.slice(0, 3).join('\n• ')}\n\n*Try asking about a specific site (e.g. ${pack.landmarks.slice(0, 4).map((l) => l.name).join(', ')}), balloons, currency, or emergency help — or reconnect for Cloud Gemini.*`;
 }
 
 export async function askHybridGuide(
