@@ -28,9 +28,7 @@ export function AccessGate({ expectedPasscode, onUnlock }: AccessGateProps) {
         className="w-full max-w-sm space-y-6 rounded-[24px] border border-[#EBEBEB] bg-white p-8 shadow-[0_8px_30px_rgba(0,0,0,0.06)]"
       >
         <div className="flex flex-col items-center text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#222222] text-white">
-            <CeppLogo className="h-7 w-7 text-white" />
-          </div>
+          <CeppLogo className="h-14 w-14 shadow-sm rounded-2xl" variant="sky" />
           <h1 className="mt-4 text-2xl font-bold tracking-[-0.03em] text-[#222222]">Cepp</h1>
           <p className="mt-1 text-xs text-[#6A6A6A]">
             Private preview — enter access code to continue.

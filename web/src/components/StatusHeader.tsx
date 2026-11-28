@@ -64,7 +64,7 @@ export function StatusHeader({
             onClick={() => onSelectTab('explore')}
             className="inline-flex shrink-0 items-center gap-2 text-lg font-bold tracking-[-0.04em] text-[#222222]"
           >
-            <CeppLogo className="h-6 w-6 text-[#222222]" />
+            <CeppLogo className="h-7 w-7 shadow-xs rounded-[7px]" variant="sky" />
             <span className="hidden sm:inline">Cepp</span>
           </button>
 
