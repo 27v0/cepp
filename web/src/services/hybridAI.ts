@@ -73,7 +73,7 @@ function localFallbackAnswer(pack: FieldPack, question: string): string {
     return `**${matched.name}** (${matched.localName})\n\n${matched.summary}\n\n**History:** ${matched.history}\n\n**Field Tip (${matched.signalWarning} signal):** ${matched.tips}`;
   }
 
-  return `You are viewing the cached **${pack.destination}** offline field pack (${pack.landmarks.length} spots & ${pack.phrases.length} phrases stored on your device).\n\nKey tips:\n• ${pack.offlineTips.slice(0, 2).join('\n• ')}\n\n*Tip: Connect Firebase AI Logic (or use Chrome 139+ with Gemini Nano enabled) for full conversational hybrid inference.*`;
+  return `**${pack.destination} Offline Field Pack** (${pack.landmarks.length} cached sites & ${pack.phrases.length} phrases ready with zero signal).\n\n**Key Field Tips:**\n• ${pack.offlineTips.slice(0, 3).join('\n• ')}\n\n*You are currently offline without an active on-device model. Ask about any cached site by name (e.g. ${pack.landmarks.slice(0, 3).map((l) => l.name).join(', ')}), or reconnect briefly for Cloud Gemini.*`;
 }
 
 export async function askHybridGuide(
@@ -256,7 +256,7 @@ export async function translateWithHybridAI(
       ? direction === 'to-local'
         ? match.local
         : match.english
-      : `[Offline cache] Connect Firebase AI Logic or enable Chrome Gemini Nano to translate custom phrases.`,
+      : `Offline phrasebook match unavailable for custom text on this device. Reconnect for Cloud Gemini or use Chrome with On-Device AI.`,
     phonetic: match?.phonetic || '',
     tip: match?.context || 'Built-in offline phrasebook match.',
     inferenceSource: 'local_cache',
