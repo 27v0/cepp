@@ -308,6 +308,23 @@ time: morning
 - **Tap water**: Locals drink bottled or filtered water. Buy large bottles at a market, not single ones at viewpoints.
 - **Unlicensed guides at sites**: Official guides carry a licence card. You can always visit on your own.
 
+## Taxi stands
+
+> From OpenStreetMap (amenity=taxi), fetched 2026-11-28. © OpenStreetMap contributors, ODbL.
+
+- Avanos Taksi: 38.71881, 34.84893
+- Terminal Taksi: 38.71217, 34.84277
+- Yurt Taksi: 38.71732, 34.84353
+- Park Taxi: 38.63150, 34.91251
+- Taxi stand (taksi durağı): 38.62250, 34.86555
+- Taxi stand (taksi durağı): 38.63034, 34.91197
+- Kapadokya Taksi: 38.71370, 34.84312
+- Taxi Stand: 38.62240, 34.86542
+- Maccan Taxi: 38.64421, 34.83220
+- Kapadokya Taksi: 38.62615, 34.71775
+- Konak: 38.62695, 34.71974
+- Ses Taksi: 38.62362, 34.70881
+
 ## Phrases
 
 | id | category | English | Local | Phonetic | Context |
