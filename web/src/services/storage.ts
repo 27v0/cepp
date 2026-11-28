@@ -44,10 +44,8 @@ function getDb(): Promise<IDBPDatabase<CeppDB>> {
 
 export async function ensureSeedPack(): Promise<FieldPack[]> {
   const db = await getDb();
-  const existing = await db.get('packs', CAPPADOCIA_PACK.id);
-  if (!existing) {
-    await db.put('packs', CAPPADOCIA_PACK);
-  }
+  // Always refresh the built-in pack so app updates ship new content
+  await db.put('packs', CAPPADOCIA_PACK);
   const all = await db.getAll('packs');
   return all.sort((a, b) => {
     if (a.id === CAPPADOCIA_PACK.id) return -1;

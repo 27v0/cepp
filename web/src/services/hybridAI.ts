@@ -18,6 +18,14 @@ export interface TranslationResult {
   modelLabel: string;
 }
 
+/** Never leave the traveler staring at a spinner: give up and fall back to the local pack. */
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([
+    p,
+    new Promise<T>((_, rej) => setTimeout(() => rej(new Error(`Timed out after ${ms} ms`)), ms)),
+  ]);
+}
+
 function buildCompactPackContext(pack: FieldPack, query: string, compact = false): string {
   const q = query.toLowerCase();
   // Rank landmarks by relevance to keep on-device prompt compact & fast
@@ -41,8 +49,22 @@ function buildCompactPackContext(pack: FieldPack, query: string, compact = false
     )
     .join('\n');
 
+  // Local know-how from the hand-checked city file: only the sections this question touches
+  const TOPICS: [RegExp, RegExp][] = [
+    [/getting around/i, /(taxi|uber|bitaksi|bus|minibus|dolmu|get to|go to|airport|shuttle|scooter|atv|transport|ride|how (do|can) i get)/i],
+    [/apps/i, /(app|deliver|order food|yemeksepeti|maps?\b|whatsapp|grocer)/i],
+    [/money/i, /(money|cash|card|tip|atm|pass|museum|price|cost|pay|lira)/i],
+    [/manners/i, /(mosque|dress|tea|çay|bargain|haggle|photo|polite|etiquette|custom)/i],
+    [/fall for/i, /(scam|cheap|safe|water|guide|book|tour|trap|rip)/i],
+  ];
+  const localLines = (pack.local ?? [])
+    .filter((sec) => TOPICS.some(([title, re]) => title.test(sec.title) && re.test(q)))
+    .flatMap((sec) => sec.items.map((it) => `- [${sec.title}] ${it.name ? `${it.name}: ` : ''}${it.text}`));
+
   return [
     `Destination: ${pack.destination}, ${pack.country} (Emergency: ${pack.emergencyNumber}).`,
+    pack.friendVoice && !compact ? `How a local sees it: ${pack.friendVoice}` : '',
+    localLines.length ? `Local know-how (verified, use it):\n${localLines.join('\n')}` : '',
     compact ? '' : `Key Offline Safety Tips: ${pack.offlineTips.join(' ')}`,
     `Relevant Spots:\n${landmarkText}`,
   ]
@@ -129,8 +151,9 @@ export async function askHybridGuide(
     .join('\n');
 
   const prompt = [
-    `You are Cepp, a concise, knowledgeable pocket tour guide for ${pack.destination}.`,
+    `You are Cepp: the traveler's friend who lives in ${pack.destination} and knows it inside out. Talk like a warm, honest local friend (not a brochure): give your real recommendation, say what to skip, mention timing and small insider tips.`,
     `Answer in the SAME language as the traveler's question (e.g., English, German, Spanish, French, Japanese, or Turkish) using the field pack below. Keep answers clear, practical, and scannable (short paragraphs or bullets).`,
+    `Never invent phone numbers, prices, or business names that are not in the field pack; if unsure, say so and suggest asking the hotel.`,
     options.forceCloud
       ? `The traveler requested a DEEP CLOUD PLAN. Provide a structured, detailed itinerary with timing, logistics, and backup options.`
       : `Prioritize fast, accurate field guidance suitable for a traveler walking on-site.`,
@@ -148,11 +171,14 @@ export async function askHybridGuide(
         throw new Error(`On-device model status is "${nanoStatus}" while offline.`);
       }
 
+      // Skip the SDK's own on-device probe when we already know there's no local model.
       const mode = options.forceCloud
         ? InferenceMode.ONLY_IN_CLOUD
         : !isOnline
           ? InferenceMode.ONLY_ON_DEVICE
-          : InferenceMode.PREFER_ON_DEVICE;
+          : nanoStatus === 'available'
+            ? InferenceMode.PREFER_ON_DEVICE
+            : InferenceMode.ONLY_IN_CLOUD;
 
       const model = getGenerativeModel(ai, {
         mode,
@@ -161,7 +187,7 @@ export async function askHybridGuide(
         },
       });
 
-      const result = await model.generateContent(prompt);
+      const result = await withTimeout(model.generateContent(prompt), options.forceCloud ? 45000 : 20000);
       const response = result.response;
       const text = response.text();
       const origin = inferSourceFromResponse(
@@ -259,12 +285,17 @@ export async function translateWithHybridAI(
 
   if (ai) {
     try {
-      const mode = !isOnline ? InferenceMode.ONLY_ON_DEVICE : InferenceMode.PREFER_ON_DEVICE;
+      const nano = await detectOnDeviceStatus();
+      const mode = !isOnline
+        ? InferenceMode.ONLY_ON_DEVICE
+        : nano === 'available'
+          ? InferenceMode.PREFER_ON_DEVICE
+          : InferenceMode.ONLY_IN_CLOUD;
       const model = getGenerativeModel(ai, {
         mode,
         inCloudParams: { model: 'gemini-3.5-flash-lite' },
       });
-      const result = await model.generateContent(prompt);
+      const result = await withTimeout(model.generateContent(prompt), 15000);
       const raw = result.response.text();
       const origin = inferSourceFromResponse(result.response, 'on_device');
       const parsed = parseJson(raw);
@@ -535,4 +566,80 @@ Keep it under 120 words total. Return plain text with bullet points starting wit
       modelLabel: 'Gemini 3.5 Flash (Cloud)',
     };
   }
+}
+
+export type BriefingKind = 'news' | 'events';
+
+export interface CityBriefing {
+  items: string[];
+  updatedAt: number;
+  modelLabel: string;
+}
+
+/** Cloud-only, search-grounded short lists. Cached by the caller so they still read offline. */
+export async function fetchCityBriefingInCloud(
+  pack: FieldPack,
+  kind: BriefingKind
+): Promise<CityBriefing> {
+  const { ai } = getFirebaseServices();
+  if (!ai) throw new Error('Connect Firebase AI Logic to fetch live updates.');
+
+  const today = new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  const ask =
+    kind === 'news'
+      ? `Today is ${today}. List 4 current local news items or practical advisories a traveler in ${pack.destination}, ${pack.country} should know (road closures, weather alerts, strikes, site closures, balloon flight cancellations). One line each, under 20 words.`
+      : `Today is ${today}. List 4 events, markets, festivals or special openings happening in or near ${pack.destination}, ${pack.country} in the next 7 days. Format each line as "Day — Event — Place". Under 20 words each. If you are not sure of an exact date, say "this week".`;
+  const prompt = `${ask}\nReturn only the list, one item per line starting with "- ".`;
+
+  const parse = (raw: string) =>
+    raw
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => /^[-*•]\s+/.test(l))
+      .map((l) => l.replace(/^[-*•]\s+/, '').replace(/\*\*/g, ''));
+
+  try {
+    const model = getGenerativeModel(ai, {
+      mode: InferenceMode.ONLY_IN_CLOUD,
+      inCloudParams: { model: 'gemini-3.5-flash', tools: [{ googleSearch: {} }] },
+    });
+    const res = await model.generateContent(prompt);
+    return { items: parse(res.response.text()), updatedAt: Date.now(), modelLabel: 'Gemini + Google Search' };
+  } catch {
+    const model = getGenerativeModel(ai, {
+      mode: InferenceMode.ONLY_IN_CLOUD,
+      inCloudParams: { model: 'gemini-3.5-flash' },
+    });
+    const res = await model.generateContent(prompt);
+    return { items: parse(res.response.text()), updatedAt: Date.now(), modelLabel: 'Gemini (Cloud)' };
+  }
+}
+
+/**
+ * One-line "right now" suggestion for the home screen. Prefers the on-device model,
+ * falls back to cloud lite; the caller shows a rule-based line instantly meanwhile.
+ */
+export async function suggestNowHybrid(
+  pack: FieldPack,
+  context: string,
+  simulateOffline = false
+): Promise<{ text: string; inferenceSource: InferenceOrigin }> {
+  const { ai } = getFirebaseServices();
+  if (!ai) throw new Error('AI not configured');
+  const isOnline = !simulateOffline && navigator.onLine;
+  const nano = await detectOnDeviceStatus();
+  if (!isOnline && nano !== 'available') throw new Error('No model available offline');
+  const mode = !isOnline
+    ? InferenceMode.ONLY_ON_DEVICE
+    : nano === 'available'
+      ? InferenceMode.PREFER_ON_DEVICE
+      : InferenceMode.ONLY_IN_CLOUD;
+  const model = getGenerativeModel(ai, { mode, inCloudParams: { model: 'gemini-3.5-flash-lite' } });
+  const prompt = `You are the traveler's local friend in ${pack.destination}. Based on the situation below, suggest ONE thing to do right now.
+Reply with a single casual sentence, max 22 words, no emoji, no quotes. Only suggest places or activities named in the situation below; never invent a restaurant, shop or venue name.
+
+${context}`;
+  const res = await withTimeout(model.generateContent(prompt), 12000);
+  const text = res.response.text().trim().replace(/^["']|["']$/g, '').split('\n')[0];
+  return { text, inferenceSource: inferSourceFromResponse(res.response, mode === InferenceMode.ONLY_IN_CLOUD ? 'in_cloud' : 'on_device') };
 }

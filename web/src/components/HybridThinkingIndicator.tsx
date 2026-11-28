@@ -15,24 +15,20 @@ export function HybridThinkingIndicator({
   const steps =
     mode === 'on_device_offline'
       ? [
-          'No signal — waking on-device Gemini Nano...',
-          `Reading cached ${destination} field pack locally...`,
-          'Running 100% on your device (0 KB network · a few seconds)...',
-          'Triangulating trails, landmarks & dead-zone notes...',
-          'Polishing your offline answer...',
+          'No signal. Thinking on your phone…',
+          `Checking my ${destination} notes…`,
+          'Almost there…',
         ]
       : mode === 'on_device_online'
         ? [
-            'Routing locally to on-device Gemini Nano...',
-            `Scanning cached ${destination} landmarks & tips...`,
-            'Generating on your device (0 KB cloud · a few seconds)...',
-            'Structuring practical field guidance...',
+            'Thinking on your device…',
+            `Checking my ${destination} notes…`,
+            'Almost there…',
           ]
         : [
-            'Verifying Firebase App Check...',
-            'Routing to Cloud Gemini 3.5 Flash...',
-            `Synthesizing ${destination} itinerary & context...`,
-            'Formatting your guide response...',
+            'Asking the cloud…',
+            `Looking into ${destination}…`,
+            'Putting it together…',
           ];
 
   useEffect(() => {
@@ -51,14 +47,10 @@ export function HybridThinkingIndicator({
   const isLocal = mode !== 'cloud';
 
   return (
-    <div className="inline-flex items-center gap-2.5 py-1 text-sm">
-      <span
-        className={`h-1.5 w-1.5 shrink-0 rounded-full animate-pulse ${
-          isLocal ? 'bg-emerald-500' : 'bg-blue-600'
-        }`}
-      />
+    <div className="panel inline-flex items-center gap-2.5 rounded-bl-md px-4 py-3 text-sm">
+      <span className={`led led-blink ${isLocal ? 'led-on' : 'led-amber'}`} />
       <span className="cepp-shimmer-text font-medium">{steps[stepIndex]}</span>
-      <span className="font-mono text-[11px] text-[#9A9A9A]">{elapsedSec}s</span>
+      <span className="font-mono text-[11px] text-[var(--muted)]">{elapsedSec}s</span>
     </div>
   );
 }

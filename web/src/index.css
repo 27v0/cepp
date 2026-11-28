@@ -1,29 +1,51 @@
 @import "tailwindcss";
-@import "leaflet/dist/leaflet.css";
 
 @layer base {
   :root {
-    --bg: #ffffff;
-    --surface: #f7f7f7;
-    --ink: #222222;
-    --muted: #6a6a6a;
-    --rule: #ebebeb;
+    --paper: #edece7;
+    --card: #f7f6f2;
+    --ink: #111111;
+    --ink-2: #4a4a47;
+    --muted: #6b6a66;
+    --rule: #d6d4cc;
+    --red: #d71921;
+    --red-deep: #b0121a;
+  }
+
+  html,
+  body {
+    background-color: var(--paper);
   }
 
   body {
-    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    background-color: var(--bg);
+    font-family: 'Inter Tight', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     color: var(--ink);
-    letter-spacing: -0.011em;
+    letter-spacing: -0.01em;
+    /* faint dot grid, like a device faceplate */
+    background-image: radial-gradient(rgba(17, 17, 17, 0.07) 1px, transparent 1px);
+    background-size: 14px 14px;
   }
 
   button:focus-visible,
+  a:focus-visible,
   input:focus-visible,
   textarea:focus-visible,
   select:focus-visible {
-    outline: 1.5px solid #222222;
+    outline: 2px solid var(--red);
     outline-offset: 2px;
   }
+}
+
+.font-dot {
+  font-family: 'Doto', 'Space Mono', monospace;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+
+.font-label {
+  font-family: 'Space Mono', ui-monospace, monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
 }
 
 .font-editorial {
@@ -31,7 +53,91 @@
 }
 
 .font-mono {
-  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: 'Space Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* Device panel: the "analog hardware" surface */
+.panel {
+  background: var(--card);
+  border: 1px solid var(--rule);
+  border-radius: 22px;
+}
+
+.panel-ink {
+  background: var(--ink);
+  color: #f2f1ec;
+  border-radius: 22px;
+}
+
+.hairline {
+  border-color: var(--rule);
+}
+
+/* Tiny LED indicator */
+.led {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.led-on {
+  background: #1fbf5b;
+  box-shadow: 0 0 6px rgba(31, 191, 91, 0.7);
+}
+.led-amber {
+  background: #f0a20b;
+  box-shadow: 0 0 6px rgba(240, 162, 11, 0.6);
+}
+.led-red {
+  background: var(--red);
+  box-shadow: 0 0 6px rgba(215, 25, 33, 0.7);
+}
+.led-off {
+  background: #b9b7af;
+}
+
+@keyframes ledBlink {
+  50% {
+    opacity: 0.25;
+  }
+}
+.led-blink {
+  animation: ledBlink 1.2s steps(1) infinite;
+}
+
+/* Painted hero texture with a dot-screen overlay */
+.painted {
+  position: relative;
+  overflow: hidden;
+}
+.painted::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(0, 0, 0, 0.22) 1px, transparent 1.4px);
+  background-size: 5px 5px;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Horizontal snap rails */
+.rail {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  scroll-padding-inline: 16px;
+  padding-bottom: 4px;
+}
+.rail::-webkit-scrollbar {
+  display: none;
+}
+.rail > * {
+  scroll-snap-align: start;
+  flex-shrink: 0;
 }
 
 ::-webkit-scrollbar {
@@ -61,9 +167,9 @@
   gap: 6px;
   white-space: nowrap;
   transform: translate(-50%, -50%);
-  background: #ffffff;
-  color: #222222;
-  border: 1px solid #dddddd;
+  background: #f7f6f2;
+  color: #111111;
+  border: 1px solid #111111;
   border-radius: 9999px;
   padding: 5px 11px;
   font-size: 11px;
@@ -77,9 +183,9 @@
 }
 
 .cepp-map-pill.is-selected {
-  background: #222222;
+  background: #d71921;
   color: #ffffff;
-  border-color: #222222;
+  border-color: #d71921;
 }
 
 .cepp-dot {
@@ -93,9 +199,9 @@
   width: 14px;
   height: 14px;
   border-radius: 9999px;
-  background: #2563eb;
+  background: #d71921;
   border: 3px solid #ffffff;
-  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.25);
+  box-shadow: 0 0 0 4px rgba(215, 25, 33, 0.25);
 }
 
 @keyframes ceppShimmer {

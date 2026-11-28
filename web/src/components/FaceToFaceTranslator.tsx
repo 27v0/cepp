@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Loader2, Mic, MicOff, Send, Volume2 } from 'lucide-react';
+import { Loader2, Mic, MicOff, RefreshCcw, Send, Volume2 } from 'lucide-react';
 import type { FieldPack } from '../types/cepp';
 import { translateWithHybridAI } from '../services/hybridAI';
 
@@ -40,6 +40,7 @@ export function FaceToFaceTranslator({ pack, simulateOffline }: FaceToFaceTransl
   const [loadingSide, setLoadingSide] = useState<'traveler' | 'local' | null>(null);
   const [listeningSide, setListeningSide] = useState<'traveler' | 'local' | null>(null);
   const [lastEngine, setLastEngine] = useState<string | null>(null);
+  const [flipped, setFlipped] = useState(true);
 
   const speak = (text: string, langCode: string) => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
@@ -56,7 +57,7 @@ export function FaceToFaceTranslator({ pack, simulateOffline }: FaceToFaceTransl
     try {
       const direction = side === 'traveler' ? 'to-local' : 'to-english';
       const res = await translateWithHybridAI(pack, text, direction, simulateOffline);
-      setLastEngine(`${res.modelLabel} · ${res.latencyMs}ms`);
+      setLastEngine(`${res.modelLabel} · ${(res.latencyMs / 1000).toFixed(1)}s`);
       if (side === 'traveler') {
         setLocalOutput({ text: res.translated, phonetic: res.phonetic });
         speak(res.translated, getSpeechLang(pack.localLanguage));
@@ -99,162 +100,107 @@ export function FaceToFaceTranslator({ pack, simulateOffline }: FaceToFaceTransl
     rec.start();
   };
 
-  return (
-    <div className="overflow-hidden rounded-[24px] border border-[#EBEBEB] bg-white shadow-[0_6px_24px_rgba(0,0,0,0.05)]">
-      {/* Top Half — Rotated 180° for the Local Person across the table */}
-      <div className="rotate-180 border-t border-[#EBEBEB] bg-[#F7F7F7] p-6">
-        <div className="flex items-center justify-between text-xs font-semibold text-[#6A6A6A]">
-          <span>{pack.localLanguage} (Local side — rotated 180°)</span>
-          {localOutput && (
+  const half = (side: 'local' | 'traveler') => {
+    const isLocal = side === 'local';
+    const output = isLocal ? localOutput : travelerOutput;
+    const value = isLocal ? localInput : travelerInput;
+    const setValue = isLocal ? setLocalInput : setTravelerInput;
+    const lang = isLocal ? pack.localLanguage : 'English';
+    const speechLang = isLocal ? getSpeechLang(pack.localLanguage) : 'en-US';
+    // Loading text appears on the side that will RECEIVE the translation
+    const receiving = loadingSide === (isLocal ? 'traveler' : 'local');
+    return (
+      <div
+        className={`flex min-h-0 flex-1 flex-col justify-between px-5 py-4 transition-transform duration-300 ${
+          isLocal ? (flipped ? 'rotate-180 bg-[var(--card)]' : 'bg-[var(--card)]') : ''
+        }`}
+      >
+        <div className="flex items-center justify-between">
+          <span className="font-label text-[10px] text-[var(--muted)]">{lang}</span>
+          {output && (
             <button
               type="button"
-              onClick={() => speak(localOutput.text, getSpeechLang(pack.localLanguage))}
-              className="inline-flex items-center gap-1 text-[#222222]"
+              onClick={() => speak(output.text, speechLang)}
+              aria-label={`Play ${lang}`}
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--rule)]"
             >
-              <Volume2 className="h-3.5 w-3.5" />
-              <span>Play</span>
+              <Volume2 className="h-4 w-4" />
             </button>
           )}
         </div>
 
-        <div className="my-5 min-h-[72px] rounded-2xl bg-white p-4">
-          {loadingSide === 'traveler' ? (
-            <div className="flex items-center gap-2 text-xs text-[#6A6A6A]">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              <span>Translating...</span>
-            </div>
-          ) : localOutput ? (
+        <div className="flex flex-1 items-center py-3">
+          {receiving ? (
+            <span className="inline-flex items-center gap-2 text-sm text-[var(--muted)]">
+              <Loader2 className="h-4 w-4 animate-spin" /> Translating…
+            </span>
+          ) : output ? (
             <div>
-              <div className="text-xl font-bold text-[#222222]">{localOutput.text}</div>
-              {localOutput.phonetic && (
-                <div className="mt-1 font-mono text-xs text-[#6A6A6A]">
-                  [{localOutput.phonetic}]
-                </div>
-              )}
+              <div className="text-[28px] font-semibold leading-tight tracking-[-0.02em]">{output.text}</div>
+              {output.phonetic && <div className="font-mono mt-1 text-xs text-[var(--muted)]">[{output.phonetic}]</div>}
             </div>
           ) : (
-            <div className="text-sm text-[#888888]">
-              Place the device on the table — translations for the local speaker appear here.
-            </div>
+            <p className="font-editorial text-[26px] leading-tight text-[var(--muted)]">
+              {isLocal && pack.localLanguage === 'Turkish' ? 'Merhaba! Konuşmak için mikrofona dokunun.' : 'Tap the mic and say something.'}
+            </p>
           )}
         </div>
 
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            void runTranslate('local', localInput);
+            void runTranslate(side, value);
           }}
           className="flex items-center gap-2"
         >
           <button
             type="button"
-            onClick={() => startVoice('local')}
-            className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition ${
-              listeningSide === 'local'
-                ? 'border-[#B91C1C] bg-[#B91C1C] text-white'
-                : 'border-[#DDDDDD] bg-white text-[#222222] hover:border-[#222222]'
+            onClick={() => startVoice(side)}
+            aria-label={`Speak ${lang}`}
+            className={`inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full transition ${
+              listeningSide === side ? 'bg-[var(--red)] text-white led-blink' : 'bg-[var(--ink)] text-white'
             }`}
-            title={`Speak ${pack.localLanguage}`}
           >
-            {listeningSide === 'local' ? (
-              <MicOff className="h-4 w-4" />
-            ) : (
-              <Mic className="h-4 w-4" />
-            )}
+            {listeningSide === side ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
           </button>
-          <input
-            type="text"
-            value={localInput}
-            onChange={(e) => setLocalInput(e.target.value)}
-            placeholder={`Type or speak in ${pack.localLanguage}...`}
-            className="flex-1 rounded-full border border-[#DDDDDD] bg-white px-4 py-2 text-sm text-[#222222] focus:border-[#222222] focus:outline-none"
-          />
+          <label className="min-w-0 flex-1">
+            <span className="sr-only">Type in {lang}</span>
+            <input
+              type="text"
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              placeholder={`or type in ${lang}`}
+              className="h-12 w-full rounded-full bg-[var(--paper)] px-4 text-sm outline-none placeholder:text-[var(--muted)]"
+            />
+          </label>
           <button
             type="submit"
-            disabled={!localInput.trim() || loadingSide !== null}
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#222222] text-white disabled:opacity-40"
+            disabled={!value.trim() || loadingSide !== null}
+            aria-label="Translate"
+            className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-[var(--ink)] disabled:opacity-30"
           >
             <Send className="h-4 w-4" />
           </button>
         </form>
       </div>
+    );
+  };
 
-      {/* Center Hybrid Divider */}
-      <div className="flex items-center justify-between bg-[#222222] px-6 py-2 text-[11px] font-medium text-white">
-        <span>Face-to-Face Hybrid Conversation</span>
-        <span className="font-mono text-white/75">{lastEngine || 'Ready · On-Device First'}</span>
-      </div>
-
-      {/* Bottom Half — Upright for the Traveler */}
-      <div className="bg-white p-6">
-        <div className="flex items-center justify-between text-xs font-semibold text-[#6A6A6A]">
-          <span>English (Traveler side)</span>
-          {travelerOutput && (
-            <button
-              type="button"
-              onClick={() => speak(travelerOutput.text, 'en-US')}
-              className="inline-flex items-center gap-1 text-[#222222]"
-            >
-              <Volume2 className="h-3.5 w-3.5" />
-              <span>Play</span>
-            </button>
-          )}
-        </div>
-
-        <div className="my-5 min-h-[72px] rounded-2xl bg-[#F7F7F7] p-4">
-          {loadingSide === 'local' ? (
-            <div className="flex items-center gap-2 text-xs text-[#6A6A6A]">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              <span>Translating...</span>
-            </div>
-          ) : travelerOutput ? (
-            <div className="text-xl font-bold text-[#222222]">{travelerOutput.text}</div>
-          ) : (
-            <div className="text-sm text-[#888888]">
-              Replies translated back into English will appear here.
-            </div>
-          )}
-        </div>
-
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void runTranslate('traveler', travelerInput);
-          }}
-          className="flex items-center gap-2"
+  return (
+    <div className="-mx-4 flex h-[calc(100dvh-6.5rem)] flex-col sm:-mx-6">
+      {half('local')}
+      <div className="flex items-center justify-between gap-3 bg-[var(--ink)] px-4 py-2 text-white">
+        <span className="font-mono truncate text-[10px] text-white/60">{lastEngine || 'Ready'}</span>
+        <button
+          type="button"
+          onClick={() => setFlipped((f) => !f)}
+          aria-pressed={flipped}
+          className="font-label inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-white/30 px-3 text-[9px]"
         >
-          <button
-            type="button"
-            onClick={() => startVoice('traveler')}
-            className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition ${
-              listeningSide === 'traveler'
-                ? 'border-[#B91C1C] bg-[#B91C1C] text-white'
-                : 'border-[#DDDDDD] bg-white text-[#222222] hover:border-[#222222]'
-            }`}
-            title="Speak English"
-          >
-            {listeningSide === 'traveler' ? (
-              <MicOff className="h-4 w-4" />
-            ) : (
-              <Mic className="h-4 w-4" />
-            )}
-          </button>
-          <input
-            type="text"
-            value={travelerInput}
-            onChange={(e) => setTravelerInput(e.target.value)}
-            placeholder="Type or speak in English..."
-            className="flex-1 rounded-full border border-[#DDDDDD] bg-[#FAFAFA] px-4 py-2 text-sm text-[#222222] focus:border-[#222222] focus:bg-white focus:outline-none"
-          />
-          <button
-            type="submit"
-            disabled={!travelerInput.trim() || loadingSide !== null}
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#222222] text-white disabled:opacity-40"
-          >
-            <Send className="h-4 w-4" />
-          </button>
-        </form>
+          <RefreshCcw className="h-3.5 w-3.5" /> {flipped ? 'Facing them' : 'Flip 180°'}
+        </button>
       </div>
+      {half('traveler')}
     </div>
   );
 }

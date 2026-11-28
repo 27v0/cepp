@@ -2,9 +2,12 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import basicSsl from '@vitejs/plugin-basic-ssl';
 
 export default defineConfig({
+  // HTTPS on the LAN so phones get GPS + installable PWA in dev (`npm run dev:phone`)
   plugins: [
+    ...(process.env.CEPP_LAN_HTTPS ? [basicSsl()] : []),
     react(),
     tailwindcss(),
     VitePWA({
@@ -23,12 +26,12 @@ export default defineConfig({
       ],
       manifest: {
         id: '/',
-        name: 'Cepp — Offline-First Hybrid AI Pocket Guide',
+        name: 'Cepp: a friend who knows the city',
         short_name: 'Cepp',
         description:
-          'Your pocket tour guide powered by Firebase AI Logic Hybrid Inference. Works offline with Gemini Nano and seamlessly syncs with Cloud Gemini.',
-        theme_color: '#222222',
-        background_color: '#F8F8F8',
+          'A friend who knows the city. In your pocket. Works offline with on-device Gemini Nano and the cloud when you have signal.',
+        theme_color: '#EDECE7',
+        background_color: '#EDECE7',
         display: 'standalone',
         orientation: 'portrait',
         start_url: '/',
@@ -79,6 +82,19 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,
+        globIgnores: ['**/maps/**'],
+        runtimeCaching: [
+          {
+            urlPattern: /^https:\/\/protomaps\.github\.io\/basemaps-assets\//,
+            handler: 'CacheFirst',
+            options: { cacheName: 'cepp-map-fonts', expiration: { maxEntries: 200 } },
+          },
+          {
+            urlPattern: /\/images\/places\//,
+            handler: 'CacheFirst',
+            options: { cacheName: 'cepp-place-images' },
+          },
+        ],
       },
     }),
   ],

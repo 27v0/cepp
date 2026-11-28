@@ -23,6 +23,9 @@ export interface Landmark {
     lng: number;
   };
   tags: string[];
+  /** Bundled photo (public/), shown offline */
+  image?: string;
+  imageCredit?: string;
 }
 
 export type PhraseCategory =
@@ -41,6 +44,26 @@ export interface Phrase {
   context?: string;
 }
 
+export interface Activity {
+  id: string;
+  title: string;
+  detail: string;
+  /** Where it happens, if tied to a landmark */
+  landmarkId?: string;
+  /** Best time of day: used by the friend's suggestions */
+  bestTime?: 'sunrise' | 'morning' | 'afternoon' | 'sunset' | 'evening';
+}
+
+export interface LocalTip {
+  name: string;
+  text: string;
+}
+
+export interface LocalSection {
+  title: string;
+  items: LocalTip[];
+}
+
 export interface FieldPack {
   id: string;
   destination: string;
@@ -52,6 +75,18 @@ export interface FieldPack {
   offlineTips: string[];
   landmarks: Landmark[];
   phrases: Phrase[];
+  /** Things to do (the checklist mixes these with places) */
+  activities?: Activity[];
+  /** Things only a local would tell you ("Like a local" page + friend context) */
+  local?: LocalSection[];
+  /** Taxi stands from OpenStreetMap, baked into the city file */
+  taxiStands?: { name: string; lat: number; lng: number; phone?: string }[];
+  /** How the friend talks about this city */
+  friendVoice?: string;
+  /** Date the city file was last hand-checked */
+  checkedAt?: string;
+  /** Open-source offline vector map (PMTiles) for this city */
+  mapFile?: string;
   createdAt: number;
   source: 'built-in' | 'cloud-generated';
 }

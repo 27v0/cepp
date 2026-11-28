@@ -18,7 +18,7 @@ const CATEGORIES: { id: 'all' | PhraseCategory; label: string }[] = [
   { id: 'etiquette', label: 'Etiquette' },
 ];
 
-export function TranslateTab({ pack, simulateOffline }: TranslateTabProps) {
+export function TranslateTab({ pack, simulateOffline, phrasebookOnly = false }: TranslateTabProps & { phrasebookOnly?: boolean }) {
   const [viewMode, setViewMode] = useState<'phrasebook' | 'conversation'>('phrasebook');
   const [direction, setDirection] = useState<'to-local' | 'to-english'>('to-local');
   const [input, setInput] = useState('');
@@ -61,7 +61,7 @@ export function TranslateTab({ pack, simulateOffline }: TranslateTabProps) {
   return (
     <div className="space-y-8">
       {/* Mode Switcher: Phrasebook vs 180° Face-to-Face Conversation */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {!phrasebookOnly && <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="inline-flex rounded-full border border-[#DDDDDD] bg-white p-1 text-xs shadow-[0_2px_8px_rgba(0,0,0,0.04)]">
           <button
             type="button"
@@ -86,9 +86,9 @@ export function TranslateTab({ pack, simulateOffline }: TranslateTabProps) {
             Face-to-Face (180° Split)
           </button>
         </div>
-      </div>
+      </div>}
 
-      {viewMode === 'conversation' ? (
+      {viewMode === 'conversation' && !phrasebookOnly ? (
         <FaceToFaceTranslator pack={pack} simulateOffline={simulateOffline} />
       ) : (
         <>

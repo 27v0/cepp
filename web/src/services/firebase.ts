@@ -41,22 +41,26 @@ export function getFirebaseServices(): {
   if (!appInstance) {
     appInstance = initializeApp(firebaseConfig);
 
-    // Enable App Check debug token ONLY on localhost when configured via env (never in production!)
+    // App Check debug token: on localhost, and on ANY host in local dev (phones on the LAN
+    // can't pass reCAPTCHA because the LAN IP isn't an allowed domain). Never in production builds.
     const isLocalhost =
       typeof window !== 'undefined' &&
       (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
-    const useDebug = isLocalhost && import.meta.env.VITE_FIREBASE_APPCHECK_DEBUG === 'true';
+    const useDebug =
+      (isLocalhost || import.meta.env.DEV) && import.meta.env.VITE_FIREBASE_APPCHECK_DEBUG === 'true';
     const siteKey = (import.meta.env.VITE_FIREBASE_RECAPTCHA_SITE_KEY as string | undefined)?.trim();
+    // A fixed, console-registered token lets every dev device share one registration.
+    const fixedDebugToken = (import.meta.env.VITE_FIREBASE_APPCHECK_DEBUG_TOKEN as string | undefined)?.trim();
 
     if (useDebug) {
-      (self as unknown as Record<string, unknown>).FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+      (self as unknown as Record<string, unknown>).FIREBASE_APPCHECK_DEBUG_TOKEN = fixedDebugToken || true;
     }
 
     if (siteKey || useDebug) {
       try {
         appCheckInstance = initializeAppCheck(appInstance, {
           provider: new ReCaptchaEnterpriseProvider(
-            siteKey || '6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI'
+            siteKey || 'debug-only'
           ),
           isTokenAutoRefreshEnabled: true,
         });
@@ -112,6 +116,14 @@ export async function triggerOnDeviceModelDownload(
 export async function detectOnDeviceStatus(): Promise<
   HybridCapabilities['onDeviceStatus']
 > {
+  // Some Chrome builds never resolve availability(); don't let that block a question.
+  return Promise.race([
+    probeOnDeviceStatus(),
+    new Promise<HybridCapabilities['onDeviceStatus']>((r) => setTimeout(() => r('unavailable'), 3000)),
+  ]);
+}
+
+async function probeOnDeviceStatus(): Promise<HybridCapabilities['onDeviceStatus']> {
   try {
     const lm = (globalThis as unknown as { LanguageModel?: ChromeLanguageModelGlobal })
       .LanguageModel;
