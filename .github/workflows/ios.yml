@@ -1,7 +1,7 @@
 name: iOS
 on:
   push:
-    paths: ["ios/**", ".github/workflows/ios.yml"]
+    paths: ["ios/**", ".github/workflows/ios.yml", "web/src/data/cities/cappadocia.md"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,7 +14,26 @@ jobs:
         working-directory: ios
     steps:
       - uses: actions/checkout@v4
+      - name: Parser and SOS check
+        run: swiftc -parse-as-library Cepp/City.swift Cepp/Sos.swift check.swift -o /tmp/check && /tmp/check
+      - name: Firebase config
+        env:
+          PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+        run: if [ -n "$PLIST" ]; then echo "$PLIST" | base64 -d > Cepp/GoogleService-Info.plist; fi
       - run: which xcodegen || brew install xcodegen
       - run: xcodegen generate
-      - run: xcodebuild -version
-      - run: xcodebuild -project Cepp.xcodeproj -scheme Cepp -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+      - run: xcodebuild -project Cepp.xcodeproj -scheme Cepp -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet build
+      - name: Screenshot in simulator
+        run: |
+          id=$(xcrun simctl list devices available | grep -m1 -E 'iPhone' | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$id" && xcrun simctl bootstatus "$id"
+          xcrun simctl install "$id" build/Build/Products/Debug-iphonesimulator/Cepp.app
+          xcrun simctl privacy "$id" grant location com.cepp.app
+          xcrun simctl location "$id" set 38.6431,34.8289
+          xcrun simctl launch "$id" com.cepp.app
+          sleep 15
+          xcrun simctl io "$id" screenshot home.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshot
+          path: ios/home.png

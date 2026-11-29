@@ -1,1 +1,3 @@
 *.xcodeproj
+Cepp/GoogleService-Info.plist
+Cepp/Cepp.entitlements

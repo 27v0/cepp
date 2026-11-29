@@ -1,8 +1,35 @@
+import FirebaseAppCheck
+import FirebaseCore
 import SwiftUI
+
+enum Backend {
+    /// Without the plist (local or fork builds) the app still runs on the city file.
+    static let configured = Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist") != nil
+}
+
+private final class CheckFactory: NSObject, AppCheckProviderFactory {
+    func createProvider(with app: FirebaseApp) -> AppCheckProvider? {
+        #if DEBUG
+        AppCheckDebugProvider(app: app)
+        #else
+        AppAttestProvider(app: app)
+        #endif
+    }
+}
 
 @main
 struct CeppApp: App {
+    @State private var model = Model()
+
+    init() {
+        guard Backend.configured else { return }
+        AppCheck.setAppCheckProviderFactory(CheckFactory())
+        FirebaseApp.configure()
+    }
+
     var body: some Scene {
-        WindowGroup { Text("Cepp") }
+        WindowGroup {
+            RootView().environment(model).preferredColorScheme(.light).tint(.ink)
+        }
     }
 }

@@ -1,0 +1,65 @@
+import AVFoundation
+import CoreLocation
+import SwiftUI
+
+struct Message: Identifiable {
+    let id = UUID()
+    let fromUser: Bool
+    let text: String
+    var origin: Origin?
+}
+
+enum Screen: Hashable { case home, friend, talk }
+
+@Observable
+final class Model: NSObject, CLLocationManagerDelegate {
+    let city = parseCity(Bundle.main.url(forResource: "cappadocia", withExtension: "md").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "")
+    var screen = Screen.home
+    // shortcut: chat lives as long as the process; persist it when it has to survive a relaunch
+    var messages: [Message] = []
+    var thinking = false
+    var here: LatLng?
+    var accuracy = 0.0
+
+    @ObservationIgnored private let locations = CLLocationManager()
+    @ObservationIgnored private let voice = AVSpeechSynthesizer()
+
+    override init() {
+        super.init()
+        locations.delegate = self
+        locations.distanceFilter = 10
+    }
+
+    func startLocation() { locations.requestWhenInUseAuthorization() }
+
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) { manager.startUpdatingLocation() }
+
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations fixes: [CLLocation]) {
+        guard let fix = fixes.last else { return }
+        here = LatLng(lat: fix.coordinate.latitude, lng: fix.coordinate.longitude)
+        accuracy = fix.horizontalAccuracy
+    }
+
+    func send(_ question: String) {
+        let text = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        screen = .friend
+        guard !text.isEmpty, !thinking else { return }
+        let history = messages.map { (user: $0.fromUser, text: $0.text) }
+        messages.append(Message(fromUser: true, text: text))
+        thinking = true
+        Task { @MainActor in
+            let answer = await city.ask(text, history: history)
+            messages.append(Message(fromUser: false, text: answer.text, origin: answer.origin))
+            thinking = false
+        }
+    }
+
+    func speak(_ text: String, _ language: String) {
+        // play even with the silent switch on: this is how the other person hears it
+        try? AVAudioSession.sharedInstance().setCategory(.playback)
+        let utterance = AVSpeechUtterance(string: text)
+        utterance.voice = AVSpeechSynthesisVoice(language: language)
+        voice.stopSpeaking(at: .immediate)
+        voice.speak(utterance)
+    }
+}
