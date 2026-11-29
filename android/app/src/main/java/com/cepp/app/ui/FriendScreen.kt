@@ -1,0 +1,231 @@
+package com.cepp.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.cepp.app.CeppViewModel
+import com.cepp.app.Message
+import com.cepp.app.R
+import com.cepp.app.ai.Origin
+import com.cepp.app.ui.theme.*
+import java.util.Locale
+
+private val starters = listOf(
+    "Where do locals eat testi kebab?",
+    "Best spot for sunrise balloons tomorrow?",
+    "I have 3 hours, what should I see?",
+    "Is Derinkuyu worth it with kids?",
+)
+
+/** Full-screen chat: no dock, only the composer. */
+@Composable
+fun FriendScreen(vm: CeppViewModel, onClose: () -> Unit) {
+    var planMode by rememberSaveable { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+    LaunchedEffect(vm.messages.size, vm.thinking) {
+        val count = vm.messages.size + if (vm.thinking) 1 else 0
+        if (count > 0) listState.animateScrollToItem(count - 1)
+    }
+
+    Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(horizontal = 16.dp)) {
+        Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            RoundButton(R.drawable.ic_close, "Close chat", onClick = onClose)
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Your friend in ${vm.city.name}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                val last = vm.messages.lastOrNull { !it.fromUser }?.origin
+                OriginMeta(last ?: Origin.CLOUD, last?.label ?: "Cloud · on-device when available")
+            }
+            if (vm.messages.isEmpty()) Spacer(Modifier.size(44.dp))
+            else RoundButton(R.drawable.ic_square_pen, "New conversation", onClick = vm::newChat)
+        }
+
+        if (vm.messages.isEmpty()) {
+            Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Bottom) {
+                starters.chunked(2).forEach { pair ->
+                    Row(
+                        Modifier.padding(bottom = 8.dp).height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        pair.forEach { q ->
+                            Text(
+                                q,
+                                Modifier.weight(1f).fillMaxHeight().panel(RoundedCornerShape(18.dp))
+                                    .clickable { vm.send(q, planMode) }.padding(horizontal = 14.dp, vertical = 12.dp),
+                                fontSize = 13.sp,
+                                lineHeight = 18.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            LazyColumn(
+                Modifier.weight(1f).fillMaxWidth(),
+                state = listState,
+                verticalArrangement = Arrangement.spacedBy(24.dp),
+                contentPadding = PaddingValues(vertical = 12.dp),
+            ) {
+                items(vm.messages) { Bubble(it) }
+                if (vm.thinking) item { Label("Thinking about ${vm.city.name}…", 10.sp) }
+            }
+        }
+
+        // Composer
+        val canSend = vm.draft.isNotBlank() && !vm.thinking
+        Column(
+            Modifier
+                .padding(top = 8.dp, bottom = 14.dp)
+                .shadow(8.dp, RoundedCornerShape(26.dp))
+                .panel(RoundedCornerShape(26.dp))
+                .padding(8.dp),
+        ) {
+            BasicTextField(
+                value = vm.draft,
+                onValueChange = { vm.draft = it },
+                textStyle = LocalTextStyle.current.copy(fontSize = 16.sp, color = Ink),
+                maxLines = 5,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { vm.send(vm.draft, planMode) }),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+                decorationBox = { field ->
+                    if (vm.draft.isEmpty()) {
+                        Text(if (planMode) "Plan my day around…" else "Ask about ${vm.city.name}…", color = Muted, fontSize = 16.sp)
+                    }
+                    field()
+                },
+            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                val tint = if (planMode) Color.White else Muted
+                Row(
+                    Modifier
+                        .height(36.dp)
+                        .clip(CircleShape)
+                        .background(if (planMode) Red else Color.Transparent)
+                        .border(1.dp, if (planMode) Red else Rule, CircleShape)
+                        .toggleable(planMode, role = Role.Switch) { planMode = it }
+                        .padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(painterResource(R.drawable.ic_calendar_days), null, Modifier.size(14.dp), tint = tint)
+                    Label("Plan my day", 9.sp, tint)
+                }
+                Box(
+                    Modifier
+                        .size(40.dp)
+                        .alpha(if (canSend) 1f else 0.25f)
+                        .clip(CircleShape)
+                        .background(Ink)
+                        .clickable(enabled = canSend, role = Role.Button) { vm.send(vm.draft, planMode) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(painterResource(R.drawable.ic_arrow_up), "Send", Modifier.size(20.dp), tint = Color.White)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OriginMeta(origin: Origin, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        val led = when (origin) {
+            Origin.ON_DEVICE -> Color(0xFF1FBF5B)
+            Origin.CLOUD -> Color(0xFFF0A20B)
+            Origin.CITY_FILE -> LedOff
+        }
+        Box(Modifier.size(7.dp).background(led, CircleShape))
+        Label(text, 8.sp)
+    }
+}
+
+@Composable
+private fun Bubble(message: Message) {
+    if (message.fromUser) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+            Text(
+                message.text,
+                Modifier
+                    .widthIn(max = 300.dp)
+                    .background(Ink, RoundedCornerShape(22.dp))
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                color = Color.White,
+                fontSize = 15.sp,
+                textAlign = TextAlign.Start,
+            )
+        }
+    } else {
+        Column {
+            if (message.deepPlan) Label("Day plan", 9.sp, Red, Modifier.padding(bottom = 8.dp))
+            SelectionContainer { FormattedText(message.text) }
+            message.origin?.let {
+                Spacer(Modifier.height(12.dp))
+                OriginMeta(it, "${it.label} · ${String.format(Locale.US, "%.1f", message.seconds)}s")
+            }
+        }
+    }
+}
+
+/** The little Markdown the model actually uses: bullets, headings, bold, italic. */
+@Composable
+private fun FormattedText(text: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        text.split('\n').map { it.trim() }.filter { it.isNotEmpty() }.forEach { line ->
+            val bullet = Regex("^[-*•]\\s+").find(line)
+            val heading = line.startsWith("#")
+            val body = inline(line.substring(bullet?.value?.length ?: 0).trimStart('#', ' '))
+            Row {
+                if (bullet != null) Text("•", color = Red, modifier = Modifier.padding(start = 4.dp, end = 8.dp))
+                Text(body, fontSize = 15.sp, lineHeight = 23.sp, fontWeight = if (heading) FontWeight.SemiBold else null)
+            }
+        }
+    }
+}
+
+private fun inline(line: String): AnnotatedString = buildAnnotatedString {
+    var from = 0
+    Regex("\\*\\*(.+?)\\*\\*|\\*(.+?)\\*").findAll(line).forEach { m ->
+        append(line.substring(from, m.range.first))
+        val bold = m.groups[1]
+        val style = if (bold != null) SpanStyle(fontWeight = FontWeight.SemiBold) else SpanStyle(fontStyle = FontStyle.Italic)
+        withStyle(style) { append(bold?.value ?: m.groupValues[2]) }
+        from = m.range.last + 1
+    }
+    append(line.substring(from))
+}

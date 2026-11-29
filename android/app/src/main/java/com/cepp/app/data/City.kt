@@ -17,11 +17,28 @@ data class Place(
     val coords: LatLng,
     val tags: List<String>,
     val image: String?,
+    val localName: String = name,
+    val summary: String = "",
+    val history: String = "",
+    val tip: String = "",
+    val signal: String = "good",
+    val duration: String = "",
+    val credit: String = "",
 )
 
-data class Activity(val id: String, val title: String, val at: String?, val time: String?)
+data class Activity(val id: String, val title: String, val at: String?, val time: String?, val detail: String = "")
 
-data class CityList(val id: String, val title: String, val ids: List<String>)
+data class Phrase(val category: String, val english: String, val local: String, val phonetic: String)
+
+data class LocalItem(val name: String, val text: String)
+
+data class LocalSection(val title: String, val items: List<LocalItem>)
+
+data class Stand(val name: String, val coords: LatLng, val phone: String?)
+
+data class HelpPlace(val kind: String, val name: String, val coords: LatLng, val phone: String?, val er: Boolean)
+
+data class CityList(val id: String, val title: String, val ids: List<String>, val blurb: String = "")
 
 data class City(
     val name: String,
@@ -29,7 +46,22 @@ data class City(
     val places: List<Place>,
     val activities: List<Activity>,
     val lists: List<CityList>,
+    val localLanguage: String = "",
+    val emergency: String = "",
+    val checked: String = "",
+    val offlineTips: List<String> = emptyList(),
+    val friendVoice: String = "",
+    val phrases: List<Phrase> = emptyList(),
+    val local: List<LocalSection> = emptyList(),
+    val taxiStands: List<Stand> = emptyList(),
+    val help: List<HelpPlace> = emptyList(),
 )
+
+private fun bullets(section: String?) =
+    section.orEmpty().split('\n').filter { it.startsWith("- ") }.map { it.drop(2).trim() }
+
+private fun Item.paragraph(label: String) =
+    prose.find { it.startsWith("**$label:**") }?.removePrefix("**$label:**")?.trim().orEmpty()
 
 private class Item(val title: String, val kv: Map<String, String>, val prose: List<String>)
 
@@ -71,16 +103,55 @@ fun parseCity(markdown: String): City {
                 coords = LatLng(lat, lng),
                 tags = item.kv["tags"].orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() },
                 image = item.kv["image"],
+                localName = item.kv["local"] ?: item.title,
+                summary = item.prose.find { !it.startsWith("**") }.orEmpty(),
+                history = item.paragraph("History"),
+                tip = item.paragraph("Tip"),
+                signal = item.kv["signal"] ?: "good",
+                duration = item.kv["duration"].orEmpty(),
+                credit = item.kv["credit"].orEmpty(),
             )
         },
         activities = items(sections["Things to do"]).map {
-            Activity(it.kv.getValue("id"), it.title, it.kv["at"], it.kv["time"])
+            Activity(it.kv.getValue("id"), it.title, it.kv["at"], it.kv["time"], it.prose.joinToString(" "))
         },
         lists = items(sections["Lists"]).map { item ->
             CityList(
                 id = item.kv["id"] ?: item.title.lowercase(),
                 title = item.title,
                 ids = item.prose.filter { it.startsWith("- ") }.map { it.drop(2).trim() },
+                blurb = item.prose.find { !it.startsWith("- ") }.orEmpty(),
+            )
+        },
+        localLanguage = meta["language"].orEmpty(),
+        emergency = meta["emergency"].orEmpty(),
+        checked = meta["checked"].orEmpty(),
+        offlineTips = bullets(sections["Field tips"]),
+        friendVoice = sections["Friend's voice"].orEmpty().trim().replace(Regex("\\s*\n\\s*"), " "),
+        phrases = sections["Phrases"].orEmpty().split('\n')
+            .filter { it.startsWith("|") && !Regex("^\\|\\s*(id|-)").containsMatchIn(it) }
+            .map { line -> line.split('|').drop(1).dropLast(1).map { it.trim() } }
+            .map { Phrase(it[1], it[2], it[3], it[4]) },
+        local = items(sections["Like a local"]).map { item ->
+            LocalSection(item.title, item.prose.filter { it.startsWith("- ") }.map { line ->
+                val m = Regex("^- \\*\\*(.+?)\\*\\*:\\s*(.*)$").find(line)
+                if (m != null) LocalItem(m.groupValues[1], m.groupValues[2]) else LocalItem("", line.drop(2))
+            })
+        },
+        taxiStands = bullets(sections["Taxi stands"]).mapNotNull { b ->
+            val m = Regex("^(.+?):\\s*(-?[\\d.]+),\\s*(-?[\\d.]+)(?:\\s*·\\s*(.+))?$").find(b) ?: return@mapNotNull null
+            Stand(m.groupValues[1], LatLng(m.groupValues[2].toDouble(), m.groupValues[3].toDouble()), m.groupValues[4].ifEmpty { null })
+        },
+        help = bullets(sections["Help nearby"]).mapNotNull { b ->
+            val m = Regex("^(hospital|clinic|police|pharmacy)\\s*\\|\\s*(.+?):\\s*(-?[\\d.]+),\\s*(-?[\\d.]+)(.*)$").find(b)
+                ?: return@mapNotNull null
+            val rest = m.groupValues[5].split('·').map { it.trim() }.filter { it.isNotEmpty() }
+            HelpPlace(
+                kind = m.groupValues[1],
+                name = m.groupValues[2].trim(),
+                coords = LatLng(m.groupValues[3].toDouble(), m.groupValues[4].toDouble()),
+                phone = rest.find { Regex("\\d{3}").containsMatchIn(it) },
+                er = "ER" in rest,
             )
         },
     )
@@ -125,12 +196,13 @@ fun City.routes(): List<Route> {
         .filter { it.stops.size >= 2 }
 }
 
-/** Titles on the first curated list, in order. */
-fun City.firstListTitles(): Pair<String, List<String>> {
-    val list = lists.first()
-    return list.title to list.ids.mapNotNull { id ->
-        activities.find { it.id == id }?.title ?: places.find { it.id == id }?.name
-    }
+/** A thing on a city list: a place to see or a thing to do. */
+data class TripItem(val key: String, val title: String, val detail: String, val image: String?, val isPlace: Boolean)
+
+fun City.tripItems(list: CityList): List<TripItem> = list.ids.mapNotNull { id ->
+    activities.find { it.id == id }?.let { a ->
+        TripItem("act:$id", a.title, a.detail, places.find { it.id == a.at }?.image, false)
+    } ?: places.find { it.id == id }?.let { TripItem("place:$id", it.name, it.summary, it.image, true) }
 }
 
 data class Suggestion(val label: String, val text: String)

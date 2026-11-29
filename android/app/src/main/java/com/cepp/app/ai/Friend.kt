@@ -1,0 +1,114 @@
+package com.cepp.app.ai
+
+import android.util.Log
+import com.cepp.app.data.City
+import com.cepp.app.data.Place
+import com.google.firebase.Firebase
+import com.google.firebase.ai.InferenceMode
+import com.google.firebase.ai.InferenceSource
+import com.google.firebase.ai.OnDeviceConfig
+import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.GenerativeBackend
+import com.google.firebase.ai.type.PublicPreviewAPI
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
+
+// Port of askHybridGuide in web/src/services/hybridAI.ts. All inference goes through Firebase AI Logic.
+
+enum class Origin(val label: String) { ON_DEVICE("On-device"), CLOUD("Cloud"), CITY_FILE("Saved city pack") }
+
+data class Answer(val text: String, val origin: Origin)
+
+private val topics = listOf(
+    "getting around" to Regex("taxi|uber|bitaksi|bus|minibus|dolmu|get to|go to|airport|shuttle|scooter|atv|transport|ride|how (do|can) i get"),
+    "apps" to Regex("app|deliver|order food|yemeksepeti|maps?\\b|whatsapp|grocer"),
+    "money" to Regex("money|cash|card|tip|atm|pass|museum|price|cost|pay|lira"),
+    "manners" to Regex("mosque|dress|tea|çay|bargain|haggle|photo|polite|etiquette|custom"),
+    "fall for" to Regex("scam|cheap|safe|water|guide|book|tour|trap|rip"),
+)
+
+/** The places a question is most likely about, best first. */
+private fun City.relevant(question: String): List<Pair<Place, Int>> {
+    val q = question.lowercase()
+    return places.map { p ->
+        var score = if (p.name.lowercase() in q || p.localName.lowercase() in q) 10 else 0
+        score += 3 * p.tags.count { it.lowercase() in q }
+        if (p.category in q) score += 2
+        p to score
+    }.sortedByDescending { it.second }
+}
+
+fun City.prompt(question: String, history: List<Pair<Boolean, String>>, deepPlan: Boolean, extra: String? = null): String {
+    val q = question.lowercase()
+    val spots = relevant(question).take(if (deepPlan) 4 else 2).joinToString("\n") { (p, _) ->
+        if (deepPlan) {
+            "- ${p.name} (${p.localName}, ${p.category}, signal: ${p.signal}, duration: ${p.duration}): ${p.summary} History: ${p.history} Tips: ${p.tip}"
+        } else {
+            "- ${p.name} (${p.signal}, ${p.duration}): ${p.summary} ${p.tip}"
+        }
+    }
+    val knowHow = local
+        .filter { s -> topics.any { (title, re) -> title in s.title.lowercase() && re.containsMatchIn(q) } }
+        .flatMap { s -> s.items.map { "- [${s.title}] ${it.name}: ${it.text}" } }
+    return listOfNotNull(
+        "You are Cepp: the traveler's friend who lives in $name and knows it inside out. Talk like a warm, honest local friend (not a brochure): give your real recommendation, say what to skip, mention timing and small insider tips.",
+        "Answer in the SAME language as the traveler's question using the field pack below. Keep answers clear, practical, and scannable (short paragraphs or bullets).",
+        "Never invent phone numbers, prices, or business names that are not in the field pack; if unsure, say so and suggest asking the hotel.",
+        if (deepPlan) "The traveler requested a DEEP CLOUD PLAN. Provide a structured, detailed itinerary with timing, logistics, and backup options."
+        else "Prioritize fast, accurate field guidance suitable for a traveler walking on-site.",
+        "\n--- FIELD PACK CONTEXT ---",
+        "Destination: $name, $country (Emergency: $emergency).",
+        friendVoice.takeIf { deepPlan && it.isNotEmpty() }?.let { "How a local sees it: $it" },
+        knowHow.takeIf { it.isNotEmpty() }?.let { "Local know-how (verified, use it):\n" + it.joinToString("\n") },
+        if (deepPlan) "Key Offline Safety Tips: ${offlineTips.joinToString(" ")}" else null,
+        "Relevant Spots:\n$spots",
+        extra?.let { "\n--- THE TRAVELER'S LIST ---\n$it" },
+        history.takeLast(2).takeIf { it.isNotEmpty() }?.let { turns ->
+            "\n--- RECENT CHAT ---\n" + turns.joinToString("\n") { (user, text) -> "${if (user) "User" else "Cepp"}: ${text.take(140)}" }
+        },
+        "\nTraveler question: $question",
+    ).joinToString("\n")
+}
+
+/** No model and no signal: hand back what the hand-checked city file says. */
+fun City.fileAnswer(question: String): String {
+    val (place, score) = relevant(question).first()
+    return if (score >= 3) {
+        "**${place.name}** (${place.localName})\n\n${place.summary}\n\n**History:** ${place.history}\n\n**Tip:** ${place.tip}"
+    } else {
+        "**I can't reach the AI right now.** Here is what the saved city file says:\n\n" +
+            offlineTips.take(3).joinToString("\n") { "- $it" }
+    }
+}
+
+@OptIn(PublicPreviewAPI::class)
+suspend fun askFriend(
+    city: City,
+    question: String,
+    history: List<Pair<Boolean, String>>,
+    deepPlan: Boolean,
+    extra: String? = null,
+): Answer {
+    try {
+        val model = Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
+            modelName = if (deepPlan) "gemini-3.5-flash" else "gemini-3.5-flash-lite",
+            // Gemini Nano where the phone has it, cloud everywhere else; deep plans always use the cloud
+            onDeviceConfig = OnDeviceConfig(
+                mode = if (deepPlan) InferenceMode.ONLY_IN_CLOUD else InferenceMode.PREFER_ON_DEVICE,
+            ),
+        )
+        val response = withTimeoutOrNull(if (deepPlan || extra != null) 45_000L else 20_000L) {
+            model.generateContent(city.prompt(question, history, deepPlan, extra))
+        }
+        val text = response?.text
+        if (!text.isNullOrBlank()) {
+            val origin = if (response.inferenceSource == InferenceSource.ON_DEVICE) Origin.ON_DEVICE else Origin.CLOUD
+            return Answer(text.trim(), origin)
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w("Cepp", "AI call fell back to the city file", e)
+    }
+    return Answer(city.fileAnswer(question), Origin.CITY_FILE)
+}

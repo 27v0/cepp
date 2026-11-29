@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.cepp.app.CeppViewModel
 import com.cepp.app.R
 import com.cepp.app.data.*
 import com.cepp.app.ui.theme.*
@@ -63,7 +64,8 @@ private val HeroRadius = 26.dp
  * (it only scrolls on screens too short for the 560dp minimum, like the PWA).
  */
 @Composable
-fun HomeScreen(city: City, onOpen: (String) -> Unit) {
+fun HomeScreen(vm: CeppViewModel, onOpen: (String) -> Unit, onAsk: (String) -> Unit) {
+    val city = vm.city
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val gridHeight = maxOf(maxHeight - 100.dp - dockBottomPadding(), 560.dp)
         val row = (gridHeight - Gap * 5) / 6
@@ -81,13 +83,13 @@ fun HomeScreen(city: City, onOpen: (String) -> Unit) {
             Hero(city, onOpen, Modifier.fillMaxWidth().height(tall + 20.dp))
             Column(Modifier.offset(y = -Gap).padding(horizontal = Gutter), verticalArrangement = Arrangement.spacedBy(Gap)) {
                 Row(Modifier.height(tall), horizontalArrangement = Arrangement.spacedBy(Gap)) {
-                    FriendTile(city, onOpen, Modifier.width(half).fillMaxHeight())
-                    NearestTile(city, onOpen, Modifier.width(half).fillMaxHeight())
+                    FriendTile(city, onAsk, Modifier.width(half).fillMaxHeight())
+                    NearestTile(city, onAsk, Modifier.width(half).fillMaxHeight())
                 }
                 RoutesTile(city, onOpen, Modifier.fillMaxWidth().height(row))
                 Row(Modifier.height(row), horizontalArrangement = Arrangement.spacedBy(Gap), verticalAlignment = Alignment.CenterVertically) {
                     TalkButton(onOpen, Modifier.size(minOf(col, row)))
-                    TripTile(city, onOpen, Modifier.width(half).fillMaxHeight())
+                    TripTile(vm, onOpen, Modifier.width(half).fillMaxHeight())
                     SosButton({ onOpen("SOS") }, Modifier.size(minOf(col, row)))
                 }
             }
@@ -165,9 +167,6 @@ private fun Hero(city: City, onOpen: (String) -> Unit, modifier: Modifier) {
     }
 }
 
-private fun Modifier.panel(shape: Shape = RoundedCornerShape(PanelRadius)) =
-    clip(shape).background(Card).border(1.dp, Rule, shape)
-
 /** Dot-matrix "voice" glyph. Static: nothing is live until AI lands. */
 @Composable
 private fun DotWave(modifier: Modifier) {
@@ -186,11 +185,11 @@ private fun DotWave(modifier: Modifier) {
 }
 
 @Composable
-private fun FriendTile(city: City, onOpen: (String) -> Unit, modifier: Modifier) {
+private fun FriendTile(city: City, onAsk: (String) -> Unit, modifier: Modifier) {
     // TODO(step2): AI suggestion through Firebase AI Logic; this is the time-of-day pick from the city file
     val suggestion = remember(city) { city.suggestion(LocalTime.now().hour) }
     Column(
-        modifier.panel().clickable { onOpen("Friend") }.padding(16.dp),
+        modifier.panel().clickable { onAsk("${suggestion.text} Tell me more: how do I get there and what should I know?") }.padding(16.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -214,10 +213,10 @@ private fun FriendTile(city: City, onOpen: (String) -> Unit, modifier: Modifier)
 }
 
 @Composable
-private fun NearestTile(city: City, onOpen: (String) -> Unit, modifier: Modifier) {
+private fun NearestTile(city: City, onAsk: (String) -> Unit, modifier: Modifier) {
     // TODO(step2): GPS + compass. Until then no distance and no direction; the photo is the place closest to the city centre.
     val place = remember(city) { city.places.minBy { distanceKm(city.center, it.coords) } }
-    Box(modifier.clip(RoundedCornerShape(PanelRadius)).background(Ink).clickable { onOpen("Friend") }) {
+    Box(modifier.clip(RoundedCornerShape(PanelRadius)).background(Ink).clickable { onAsk("Tell me the story of ${place.name} (${place.localName}) and what I should watch out for on-site.") }) {
         place.image?.let { AssetImage(it, Modifier.fillMaxSize()) }
         Box(
             Modifier.fillMaxSize().background(
@@ -285,11 +284,12 @@ private fun TalkButton(onOpen: (String) -> Unit, modifier: Modifier) {
 }
 
 @Composable
-private fun TripTile(city: City, onOpen: (String) -> Unit, modifier: Modifier) {
-    val (title, entries) = remember(city) { city.firstListTitles() }
-    val done = 0 // TODO(step2): stored ticks
+private fun TripTile(vm: CeppViewModel, onOpen: (String) -> Unit, modifier: Modifier) {
+    val title = vm.list.title
+    val entries = vm.city.tripItems(vm.list)
+    val done = entries.count { it.key in vm.done }
     Column(
-        modifier.panel().clickable { onOpen("Trip list") }.padding(horizontal = 16.dp),
+        modifier.panel().clickable { onOpen("Trip") }.padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -300,7 +300,7 @@ private fun TripTile(city: City, onOpen: (String) -> Unit, modifier: Modifier) {
         Row(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             entries.indices.forEach { Box(Modifier.weight(1f).fillMaxHeight().background(if (it < done) Red else Rule)) }
         }
-        Text("Next · ${entries.getOrElse(done) { "" }}", fontSize = 11.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(entries.find { it.key !in vm.done }?.let { "Next · ${it.title}" } ?: "All done", fontSize = 11.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -310,7 +310,6 @@ private fun SosButton(onConfirm: () -> Unit, modifier: Modifier) {
     val progress = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val view = LocalView.current
-    // TODO(step2): SOS card
     Box(
         modifier
             .shadow(8.dp, CircleShape, ambientColor = Red, spotColor = Red)

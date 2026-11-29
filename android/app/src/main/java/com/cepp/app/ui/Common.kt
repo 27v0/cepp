@@ -1,6 +1,29 @@
 package com.cepp.app.ui
 
+import android.content.Context
+import android.content.Intent
 import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import com.cepp.app.ui.theme.Card
+import com.cepp.app.ui.theme.Ink
+import com.cepp.app.ui.theme.PanelRadius
+import com.cepp.app.ui.theme.Rule
+import java.util.Locale
+import kotlin.math.roundToInt
 import androidx.compose.foundation.Image
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,4 +72,30 @@ fun AssetImage(path: String, modifier: Modifier = Modifier, maxWidthPx: Int = 14
         assets.open(name).use { BitmapFactory.decodeStream(it, null, options) }!!.asImageBitmap()
     }
     Image(bitmap, contentDescription = null, modifier = modifier, contentScale = ContentScale.Crop)
+}
+
+/** The PWA's .panel: card surface with a hairline border. */
+fun Modifier.panel(shape: Shape = RoundedCornerShape(PanelRadius)) =
+    clip(shape).background(Card).border(1.dp, Rule, shape)
+
+/** Round outlined icon button, as used for close / new chat / edit. */
+@Composable
+fun RoundButton(icon: Int, label: String, modifier: Modifier = Modifier, tint: Color = Ink, border: Color = Rule, onClick: () -> Unit) {
+    Box(
+        modifier.size(44.dp).clip(CircleShape).border(1.dp, border, CircleShape).clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(icon), label, Modifier.size(20.dp), tint = tint)
+    }
+}
+
+/** Opens the dialer with the number filled in; the traveler presses call. No permission needed. */
+fun Context.dial(number: String) {
+    runCatching { startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + number.filter { it.isDigit() || it == '+' }))) }
+}
+
+fun formatKm(km: Double): String = when {
+    km < 1 -> "${(km * 1000).roundToInt()} m"
+    km < 10 -> String.format(Locale.US, "%.1f km", km)
+    else -> "${km.roundToInt()} km"
 }

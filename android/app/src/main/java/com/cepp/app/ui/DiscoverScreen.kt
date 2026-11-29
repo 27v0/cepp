@@ -1,0 +1,103 @@
+package com.cepp.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.VerticalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.cepp.app.R
+import com.cepp.app.data.City
+import com.cepp.app.data.Place
+import com.cepp.app.ui.theme.*
+
+/** Reels-style feed: one place per screen, swipe up for the next. Bundled photos, so it works offline. */
+@Composable
+fun DiscoverScreen(city: City, onClose: () -> Unit, onMap: () -> Unit, onAsk: (String) -> Unit) {
+    val places = city.places.filter { it.image != null }
+    val pager = rememberPagerState { places.size + 1 }
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        VerticalPager(pager) { page ->
+            if (page < places.size) {
+                Reel(places[page], page, places.size, onMap) {
+                    onAsk("Tell me the story of ${places[page].name} (${places[page].localName}) and what I should watch out for on-site.")
+                }
+            } else {
+                Column(
+                    Modifier.fillMaxSize().background(Paper).padding(32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        "That's ${places.size} places. Tell me what you liked.",
+                        fontFamily = InstrumentSerif, fontSize = 34.sp, lineHeight = 37.sp, textAlign = TextAlign.Center,
+                    )
+                    Pill("Talk to Cepp", Ink, Color.White, Modifier.padding(top = 20.dp)) { onAsk("") }
+                }
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Label("Discover ${city.name}", 9.sp, Color.White, Modifier.background(Color.Black.copy(alpha = 0.4f), CircleShape).padding(12.dp, 8.dp))
+            RoundButton(R.drawable.ic_close, "Close", Modifier.background(Color.Black.copy(alpha = 0.4f), CircleShape), tint = Color.White, border = Color.Transparent, onClick = onClose)
+        }
+    }
+}
+
+@Composable
+private fun Pill(text: String, background: Color, content: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.height(48.dp).clip(CircleShape).background(background).border(1.dp, content.copy(alpha = 0.4f), CircleShape)
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 24.dp),
+        Alignment.Center,
+    ) {
+        Text(text, color = content, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun Reel(place: Place, index: Int, total: Int, onMap: () -> Unit, onAsk: () -> Unit) {
+    Box(Modifier.fillMaxSize()) {
+        AssetImage(place.image!!, Modifier.fillMaxSize())
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.4f), 0.45f to Color.Black.copy(alpha = 0.1f), 1f to Color.Black.copy(alpha = 0.88f)),
+            ),
+        )
+        Column(Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(20.dp)) {
+            Label("${place.category} · ${place.duration}", 9.sp, Color.White.copy(alpha = 0.7f))
+            Text(place.name, color = Color.White, fontSize = 30.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
+            Text(place.localName, color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
+            Text(place.summary, color = Color.White.copy(alpha = 0.9f), fontSize = 15.sp, lineHeight = 20.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 12.dp))
+            Text(place.tip, color = Color.White.copy(alpha = 0.65f), fontSize = 13.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+            Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Pill("Take me there", Color.White, Ink, Modifier.weight(1f), onMap)
+                Pill("Ask friend", Color.White.copy(alpha = 0.1f), Color.White, Modifier.weight(1f), onAsk)
+            }
+            Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(String.format(java.util.Locale.US, "%02d/%02d", index + 1, total), fontFamily = Doto, fontWeight = FontWeight.Black, fontSize = 13.sp, color = Color.White.copy(alpha = 0.6f))
+                Text(place.credit, Modifier.weight(1f).padding(start = 16.dp), fontSize = 9.sp, color = Color.White.copy(alpha = 0.55f), textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}

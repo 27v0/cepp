@@ -43,8 +43,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.cepp.app.CeppViewModel
 import com.cepp.app.R
-import com.cepp.app.data.City
 import com.cepp.app.ui.theme.Ink
 import com.cepp.app.ui.theme.Paper
 
@@ -61,7 +61,7 @@ private val tabs = listOf(
 )
 
 @Composable
-fun CeppApp(city: City) {
+fun CeppApp(vm: CeppViewModel) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route ?: HOME
@@ -72,7 +72,7 @@ fun CeppApp(city: City) {
     SideEffect {
         val window = (view.context as Activity).window
         WindowCompat.getInsetsController(window, view).apply {
-            isAppearanceLightStatusBars = screen != HOME
+            isAppearanceLightStatusBars = screen != HOME && screen != "Discover" && screen != "SOS"
             isAppearanceLightNavigationBars = true
         }
         // let the paper show behind 3-button navigation instead of the system's white scrim
@@ -80,22 +80,40 @@ fun CeppApp(city: City) {
     }
 
     Box(Modifier.fillMaxSize().background(Paper).dotGrid()) {
-        NavHost(nav, startDestination = HOME) {
-            composable(HOME) { HomeScreen(city, onOpen = { nav.open(it) }) }
-            composable("soon/{name}") { ComingNext(it.arguments?.getString("name").orEmpty()) { nav.popBackStack() } }
+        val ask: (String) -> Unit = { question ->
+            vm.draft = question
+            nav.open("Friend")
         }
-        // Friend and Discover are full screen in the PWA: no dock there
-        if (screen != "Friend" && screen != "Discover") {
+        val home: () -> Unit = { nav.popBackStack() }
+        NavHost(nav, startDestination = HOME) {
+            composable(HOME) { HomeScreen(vm, onOpen = { nav.open(it) }, onAsk = ask) }
+            composable("Friend") { FriendScreen(vm, home) }
+            composable("Talk") { TalkScreen(vm.city) }
+            composable("Local") { LocalScreen(vm.city) { nav.open("SOS") } }
+            composable("Discover") { DiscoverScreen(vm.city, onClose = home, onMap = { nav.open("Map") }, onAsk = ask) }
+            composable("Trip") {
+                TripScreen(vm, onClose = home) { question, listText ->
+                    nav.open("Friend")
+                    vm.send(question, extra = listText)
+                }
+            }
+            composable("SOS") { SosScreen(vm.city, home) }
+            composable("soon/{name}") { ComingNext(it.arguments?.getString("name").orEmpty(), home) }
+        }
+        // Full-screen screens have no dock, as in the PWA
+        if (screen !in setOf("Friend", "Discover", "Trip", "SOS")) {
             Dock(screen, onSelect = { nav.open(it) }, Modifier.align(Alignment.BottomCenter))
         }
     }
 }
 
+private val built = setOf("Friend", "Talk", "Local", "Discover", "Trip", "SOS")
+
 private fun NavHostController.open(name: String) {
     if (name == HOME) {
         popBackStack(HOME, inclusive = false)
     } else {
-        navigate("soon/$name") {
+        navigate(if (name in built) name else "soon/$name") {
             popUpTo(HOME)
             launchSingleTop = true
         }
