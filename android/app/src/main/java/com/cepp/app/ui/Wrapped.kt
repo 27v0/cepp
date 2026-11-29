@@ -68,8 +68,8 @@ private fun wrapOf(vm: CeppViewModel, items: List<TripItem>): Wrap {
     return Wrap(visited, places, checked.filter { !it.isPlace }, Math.round(km).toInt(), deepest, persona, line)
 }
 
-/** Bird's-eye view of the trip on the game map: the places visited, joined into a red star. */
-private fun drawTripMap(context: Context, canvas: Canvas, city: City, visited: List<Place>) {
+/** Bird's-eye view of the trip on the game map: the places visited, joined into a red star along real roads. */
+private fun drawTripMap(context: Context, canvas: Canvas, city: City, visited: List<Place>, legs: Map<String, Leg>) {
     val frame = RectF(0f, 0f, 1080f, 1060f)
     canvas.save()
     canvas.clipRect(frame)
@@ -103,9 +103,11 @@ private fun drawTripMap(context: Context, canvas: Canvas, city: City, visited: L
     }
     val red = 0xFFD71921.toInt()
     starEdges(visited.map { it.coords }).forEach { (a, b) ->
-        val from = visited[a].coords
-        val to = visited[b].coords
-        canvas.drawLine(x(from.lng), y(from.lat), x(to.lng), y(to.lat), stroke(red, 7f))
+        // the baked road between the two, tied to both dots; a pair with no leg stays straight
+        val line = listOf(visited[a].coords) + roadPath(legs, listOf(visited[a], visited[b])).coords + visited[b].coords
+        val path = Path()
+        line.forEachIndexed { i, p -> if (i == 0) path.moveTo(x(p.lng), y(p.lat)) else path.lineTo(x(p.lng), y(p.lat)) }
+        canvas.drawPath(path, stroke(red, 7f))
     }
     visited.forEach {
         canvas.drawCircle(x(it.coords.lng), y(it.coords.lat), 17f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() })
@@ -115,11 +117,11 @@ private fun drawTripMap(context: Context, canvas: Canvas, city: City, visited: L
 }
 
 /** The 1080×1920 share card. */
-private fun renderCard(context: Context, city: City, wrap: Wrap): Bitmap {
+private fun renderCard(context: Context, city: City, wrap: Wrap, legs: Map<String, Leg>): Bitmap {
     val card = Bitmap.createBitmap(1080, 1920, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(card)
     canvas.drawColor(0xFF111111.toInt())
-    drawTripMap(context, canvas, city, wrap.visited)
+    drawTripMap(context, canvas, city, wrap.visited, legs)
     canvas.drawRect(0f, 700f, 1080f, 1060f, Paint().apply { shader = LinearGradient(0f, 700f, 0f, 1060f, 0x00111111, 0xFF111111.toInt(), Shader.TileMode.CLAMP) })
     fun text(value: String, x: Float, y: Float, size: Float, font: Int, color: Int = 0xFFF2F1EC.toInt()) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -209,7 +211,7 @@ fun Wrapped(vm: CeppViewModel, items: List<TripItem>, onClose: () -> Unit) {
                         Text(wrap.line, color = Color.White.copy(alpha = 0.8f), fontFamily = InstrumentSerif, fontSize = 30.sp, lineHeight = 33.sp, modifier = Modifier.padding(top = 16.dp))
                     }
                     else -> {
-                        val card = remember { renderCard(context, city, wrap) }
+                        val card = remember { renderCard(context, city, wrap, vm.legs) }
                         Image(card.asImageBitmap(), "Your ${city.name} wrap card", Modifier.fillMaxSize().padding(vertical = 16.dp).clip(RoundedCornerShape(18.dp)))
                     }
                 }
@@ -217,7 +219,7 @@ fun Wrapped(vm: CeppViewModel, items: List<TripItem>, onClose: () -> Unit) {
             if (step == slides - 1) {
                 Box(
                     Modifier.fillMaxWidth().height(56.dp).clip(CircleShape).background(Color.White)
-                        .clickable(role = Role.Button) { context.share(renderCard(context, city, wrap), "My ${city.name}, wrapped") },
+                        .clickable(role = Role.Button) { context.share(renderCard(context, city, wrap, vm.legs), "My ${city.name}, wrapped") },
                     Alignment.Center,
                 ) { Text("Share to stories", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
             } else {
