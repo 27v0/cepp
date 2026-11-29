@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { ArrowUp, ArrowUpRight, ChevronDown, Download, Languages, Loader2, Play } from 'lucide-react';
+import { ArrowUp, ArrowUpRight, Languages, Play } from 'lucide-react';
 import type { FieldPack, Landmark } from '../types/cepp';
 import type { TabId } from './StatusHeader';
 import { routesForPack } from '../data/routes';
@@ -20,11 +20,6 @@ interface HomeTabProps {
   onToggleSimulateOffline?: () => void;
   onAskAboutLandmark: (l: Landmark) => void;
   onOpenRoute: (themeId: string) => void;
-  detectedCity: { name: string; country: string } | null;
-  isGeneratingCity: boolean;
-  onDownloadDetectedCity: () => void;
-  packs: FieldPack[];
-  onSelectPack: (id: string) => void;
 }
 
 /** Dot-matrix "voice" glyph, like the Nothing back light. */
@@ -66,11 +61,6 @@ export function HomeTab({
   simulateOffline,
   onAskAboutLandmark,
   onOpenRoute,
-  detectedCity,
-  isGeneratingCity,
-  onDownloadDetectedCity,
-  packs,
-  onSelectPack,
 }: HomeTabProps) {
   const loc = useUserLocation();
   const center = useMemo(() => packCenter(pack), [pack]);
@@ -133,46 +123,11 @@ export function HomeTab({
       style={{ gridTemplateRows: 'repeat(6, minmax(0, 1fr))' }}
     >
       {/* CITY — full width painting, no filter */}
-      {detectedCity ? (
-        <section className={`${tile} panel-ink col-span-4 row-span-2 flex flex-col justify-between p-4`}>
-          <p className="font-label text-[9px] text-white/60">You're in {detectedCity.name}</p>
-          <div>
-            <p className="text-[17px] font-semibold leading-tight">Download {detectedCity.name} while you have internet</p>
-            <button
-              type="button"
-              onClick={onDownloadDetectedCity}
-              disabled={!effectiveOnline || isGeneratingCity}
-              className="mt-3 inline-flex h-10 items-center gap-2 rounded-full bg-white px-4 text-xs font-semibold text-[var(--ink)] disabled:opacity-50"
-            >
-              {isGeneratingCity ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-              {isGeneratingCity ? 'Preparing…' : 'Download'}
-            </button>
-          </div>
-        </section>
-      ) : (
         <section className={`${tile} col-span-4 row-span-2 -mx-4 !rounded-none hero-wrap bg-[#2b2a27] text-white sm:-mx-6`}>
           <img src={pack.cover ?? '/images/cappadocia-cover.jpg'} alt="" className="absolute inset-0 h-full w-full object-cover" />
           <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/35" />
           <div className="relative flex h-full flex-col justify-between px-5 pb-[42px] pt-[max(env(safe-area-inset-top),16px)] sm:px-7">
-            {/* GPS picks the city you're in; this lets you look at another one */}
-            {packs.length > 1 ? (
-              <label className="font-label relative inline-flex h-8 w-fit items-center gap-1.5 rounded-full bg-black/35 px-3 text-[9px] text-white backdrop-blur-sm">
-                City · {pack.destination}
-                <ChevronDown className="h-3 w-3" />
-                <select
-                  aria-label="Choose city"
-                  value={pack.id}
-                  onChange={(e) => onSelectPack(e.target.value)}
-                  className="absolute inset-0 cursor-pointer opacity-0"
-                >
-                  {packs.map((p) => (
-                    <option key={p.id} value={p.id}>{p.destination}</option>
-                  ))}
-                </select>
-              </label>
-            ) : (
-              <div />
-            )}
+            <div />
             <button type="button" onClick={() => onOpenTab('map')} className="text-left">
               <div className="text-[34px] font-semibold leading-none tracking-[-0.03em]">{pack.destination}</div>
               <div className="font-label mt-1.5 text-[9px] text-white/75">{greeting} · {pack.country}</div>
@@ -182,7 +137,6 @@ export function HomeTab({
             </button>
           </div>
         </section>
-      )}
 
       {/* FRIEND — speaks first: a suggestion for right now */}
       <button

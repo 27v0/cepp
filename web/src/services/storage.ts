@@ -46,26 +46,10 @@ export async function ensureSeedPack(): Promise<FieldPack[]> {
   const db = await getDb();
   // Always refresh the built-in packs so app updates ship new content
   for (const p of BUILTIN_PACKS) await db.put('packs', p);
-  // drop built-ins that no longer ship (saved by earlier versions)
+  // drop cities saved by earlier versions: only the hand-checked built-ins are shown
   for (const p of await db.getAll('packs'))
-    if (p.source === 'built-in' && !BUILTIN_PACKS.some((b) => b.id === p.id)) await db.delete('packs', p.id);
-  const all = await db.getAll('packs');
-  const rank = (p: FieldPack) => {
-    const i = BUILTIN_PACKS.findIndex((b) => b.id === p.id);
-    return i < 0 ? BUILTIN_PACKS.length : i;
-  };
-  return all.sort((a, b) => rank(a) - rank(b) || b.createdAt - a.createdAt);
-}
-
-export async function savePack(pack: FieldPack): Promise<void> {
-  const db = await getDb();
-  await db.put('packs', pack);
-}
-
-export async function deletePack(packId: string): Promise<void> {
-  if (BUILTIN_PACKS.some((p) => p.id === packId)) return;
-  const db = await getDb();
-  await db.delete('packs', packId);
+    if (!BUILTIN_PACKS.some((b) => b.id === p.id)) await db.delete('packs', p.id);
+  return db.getAll('packs');
 }
 
 export async function getMessagesByPack(packId: string): Promise<GuideMessage[]> {

@@ -11,14 +11,13 @@ import {
   ensureSeedPack,
   getMessagesByPack,
   saveMessage,
-  savePack,
 } from './services/storage';
 import {
   detectOnDeviceStatus,
   getHybridCapabilities,
   triggerOnDeviceModelDownload,
 } from './services/firebase';
-import { askHybridGuide, generateDestinationPackInCloud } from './services/hybridAI';
+import { askHybridGuide } from './services/hybridAI';
 import { StatusHeader, type TabId } from './components/StatusHeader';
 import { HomeTab } from './components/HomeTab';
 import { MapTab } from './components/MapTab';
@@ -29,11 +28,10 @@ import { TalkTab } from './components/TalkTab';
 import { SosCard } from './components/SosCard';
 import { TripSheet } from './components/TripSheet';
 import { routesForPack } from './data/routes';
-import { haversineKm, orderStops, packCenter, useUserLocation } from './utils/geo';
+import { orderStops, packCenter } from './utils/geo';
 
 export default function App() {
-  const [packs, setPacks] = useState<FieldPack[]>([CAPPADOCIA_PACK]);
-  const [activePackId, setActivePackId] = useState<string>(CAPPADOCIA_PACK.id);
+  const [activePack, setActivePack] = useState<FieldPack>(CAPPADOCIA_PACK);
   const [activeTab, setActiveTab] = useState<TabId>('home');
   const [simulateOffline, setSimulateOffline] = useState(false);
 
@@ -51,9 +49,6 @@ export default function App() {
 
   const [sosOpen, setSosOpen] = useState(false);
   const [tripOpen, setTripOpen] = useState(false);
-  const loc = useUserLocation();
-  const [detectedCity, setDetectedCity] = useState<{ name: string; country: string } | null>(null);
-  const [isGeneratingCity, setIsGeneratingCity] = useState(false);
   const [routeThemeId, setRouteThemeId] = useState<string | null>(null);
   const [chatFresh, setChatFresh] = useState(false);
   const [seenPlaces, setSeenPlaces] = useState<Landmark[]>([]);
@@ -82,13 +77,11 @@ export default function App() {
       });
   }, []);
 
-  const activePack = packs.find((p) => p.id === activePackId) ?? packs[0] ?? CAPPADOCIA_PACK;
   const effectiveOnline = capabilities.online && !simulateOffline;
 
   useEffect(() => {
     void (async () => {
-      const loadedPacks = await ensureSeedPack();
-      setPacks(loadedPacks);
+      setActivePack((await ensureSeedPack())[0]);
       const caps = await getHybridCapabilities();
       setCapabilities(caps);
     })();
@@ -143,46 +136,6 @@ export default function App() {
     })();
   }, [activePack.id]);
 
-  // One city at a time: pick the saved city you're standing in, or offer to download yours.
-  useEffect(() => {
-    if (loc.status !== 'ok') return;
-    const near = packs
-      .map((p) => ({ p, km: haversineKm(loc.coords, packCenter(p)) }))
-      .sort((a, b) => a.km - b.km)[0];
-    if (near && near.km < 80) {
-      setActivePackId(near.p.id);
-      setDetectedCity(null);
-      return;
-    }
-    if (!effectiveOnline) return;
-    const ctrl = new AbortController();
-    fetch(
-      `https://nominatim.openstreetmap.org/reverse?format=json&zoom=10&accept-language=en&lat=${loc.coords.lat.toFixed(3)}&lon=${loc.coords.lng.toFixed(3)}`,
-      { signal: ctrl.signal }
-    )
-      .then((r) => r.json())
-      .then((d: { address?: Record<string, string> }) => {
-        const a = d.address ?? {};
-        const name = a.city || a.town || a.province || a.state || a.county;
-        if (name) setDetectedCity({ name, country: a.country ?? '' });
-      })
-      .catch(() => {});
-    return () => ctrl.abort();
-    // re-run only when the rounded position or city list changes
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loc.status === 'ok' ? `${loc.coords.lat.toFixed(2)},${loc.coords.lng.toFixed(2)}` : '', packs.length, effectiveOnline]);
-
-  const handleDownloadDetectedCity = async () => {
-    if (!detectedCity || isGeneratingCity) return;
-    setIsGeneratingCity(true);
-    try {
-      await handleGeneratePack(`${detectedCity.name}${detectedCity.country ? `, ${detectedCity.country}` : ''}`);
-      setDetectedCity(null);
-    } finally {
-      setIsGeneratingCity(false);
-    }
-  };
-
   const handleAskAboutLandmark = (landmark: Landmark) => {
     setPendingPrompt(
       `Tell me the story of ${landmark.name} (${landmark.localName}) and what I should watch out for on-site.`
@@ -232,14 +185,6 @@ export default function App() {
     setMessages([]);
   };
 
-  const handleGeneratePack = async (destinationName: string) => {
-    const newPack = await generateDestinationPackInCloud(destinationName);
-    await savePack(newPack);
-    setPacks((prev) => [newPack, ...prev]);
-    setActivePackId(newPack.id);
-    setActiveTab('home');
-  };
-
   const activeRoute = (() => {
     if (chatRoute) return chatRoute;
     if (!routeThemeId) return null;
@@ -282,11 +227,6 @@ export default function App() {
               setChatRoute(null);
               setActiveTab('map');
             }}
-            detectedCity={detectedCity}
-            isGeneratingCity={isGeneratingCity}
-            onDownloadDetectedCity={handleDownloadDetectedCity}
-            packs={packs}
-            onSelectPack={setActivePackId}
           />
         )}
 
