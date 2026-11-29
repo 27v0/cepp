@@ -30,10 +30,17 @@ jobs:
           xcrun simctl install "$id" build/Build/Products/Debug-iphonesimulator/Cepp.app
           xcrun simctl privacy "$id" grant location com.cepp.app
           xcrun simctl location "$id" set 38.6431,34.8289
-          xcrun simctl launch "$id" com.cepp.app
-          sleep 15
-          xcrun simctl io "$id" screenshot home.png
+          export SIMCTL_CHILD_FIRAAppCheckDebugToken="$TOKEN"
+          mkdir shots
+          for screen in home chat talk sos; do
+            xcrun simctl launch --terminate-running-process "$id" com.cepp.app -demo $screen
+            sleep 25
+            xcrun simctl io "$id" screenshot shots/$screen.png
+          done
+          xcrun simctl spawn "$id" log show --last 5m --predicate 'eventMessage CONTAINS "CeppAI"' | cut -c1-600
+        env:
+          TOKEN: ${{ secrets.APPCHECK_DEBUG_TOKEN }}
       - uses: actions/upload-artifact@v4
         with:
           name: screenshot
-          path: ios/home.png
+          path: ios/shots

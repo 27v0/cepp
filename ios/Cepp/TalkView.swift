@@ -50,6 +50,9 @@ struct TalkView: View {
         .scrollDismissesKeyboard(.interactively)
         .background(Color.paper)
         .onChange(of: toLocal) { result = nil }
+        .onAppear {
+            if demo == "talk" { typed = "Where is the bus station?"; translate() }
+        }
     }
 
     private func translate() {

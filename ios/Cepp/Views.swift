@@ -35,7 +35,12 @@ struct RootView: View {
             TalkView().tabItem { Label("Talk", systemImage: "character.bubble") }.tag(Screen.talk)
         }
         .fullScreenCover(isPresented: $sos) { SosView() }
-        .onAppear { model.startLocation() }
+        .onAppear {
+            model.startLocation()
+            if demo == "chat" { model.send("When should I visit Love Valley?") }
+            if demo == "talk" { model.screen = .talk }
+            if demo == "sos" { sos = true }
+        }
     }
 }
 

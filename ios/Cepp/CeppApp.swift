@@ -2,6 +2,13 @@ import FirebaseAppCheck
 import FirebaseCore
 import SwiftUI
 
+#if DEBUG
+/// CI launches the app with `-demo chat|talk|sos` to screenshot that screen with a real AI call.
+let demo = UserDefaults.standard.string(forKey: "demo")
+#else
+let demo: String? = nil
+#endif
+
 enum Backend {
     /// Without the plist (local or fork builds) the app still runs on the city file.
     static let configured = Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist") != nil

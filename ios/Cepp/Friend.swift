@@ -14,7 +14,12 @@ private func generate(_ prompt: String, seconds: Double = 20) async throws -> (t
         group.addTask {
             let session = FirebaseAI.firebaseAI(backend: .googleAI()).generativeModelSession(
                 model: .hybridModel(primary: .systemModel(), secondary: .geminiModel(name: "gemini-3.5-flash-lite")))
-            let response = try await session.respond(to: prompt)
+            let response: GenerativeModelSession.Response<String>
+            do { response = try await session.respond(to: prompt) } catch {
+                NSLog("CeppAI failed: %@", String(describing: error))
+                throw error
+            }
+            NSLog("CeppAI answered with %@", response.rawResponse.modelVersion ?? "?")
             let text = response.content.trimmingCharacters(in: .whitespacesAndNewlines)
             if text.isEmpty { throw AIError() }
             let version = response.rawResponse.modelVersion ?? ""
