@@ -32,15 +32,12 @@ fun sosFacts(city: City, at: LatLng, accuracyM: Float, legs: Map<String, Leg>): 
     val allowed = mutableSetOf("112")
     val dirAfter = mutableMapOf<String, String>()
     fun keep(s: String) = s.also { number.findAll(s).forEach { allowed.add(it.value) } }
-    val near = city.places.sortedBy { distanceKm(it.coords, at) }
-        .filterIndexed { i, p -> i == 0 || distanceKm(p.coords, at) < 5 } // a place 40 km away helps no rescuer
-        .take(3)
-    val lines = near.map { p ->
-        val dist = keep(trDistance(distanceKm(p.coords, at)))
-        val dir = turkishDirection(bearingDeg(p.coords, at))
-        dirAfter[dist.substringBefore(' ')] = stemOf(dir)!!
-        "PLACE: ${p.localName} — say exactly \"$dist ${iAmAt(dir)}\" about it. Looks like: ${keep(p.summary.trimEnd('.'))}."
-    }.toMutableList()
+    // One landmark only: a call for help has to be short enough to read out in one breath.
+    val near = city.places.minBy { distanceKm(it.coords, at) }
+    val dist = keep(trDistance(distanceKm(near.coords, at)))
+    val dir = turkishDirection(bearingDeg(near.coords, at))
+    dirAfter[dist.substringBefore(' ')] = stemOf(dir)!!
+    val lines = mutableListOf("PLACE: ${near.localName} — say exactly \"$dist ${iAmAt(dir)}\" about it.")
     // Baked legs have no road names, so name the road by the closer place it leads to.
     nearestRoad(legs, at)?.let { (ids, km) ->
         val ends = ids.mapNotNull { id -> city.places.find { it.id == id } }
@@ -51,8 +48,47 @@ fun sosFacts(city: City, at: LatLng, accuracyM: Float, legs: Map<String, Leg>): 
             )
         }
     }
-    lines.add("GPS ACCURACY: ±${keep(Math.round(accuracyM).toString())} m.")
-    return SosFacts(lines, allowed, dirAfter, listOfNotNull(near.firstOrNull()?.localName))
+    return SosFacts(lines, allowed, dirAfter, listOf(near.localName))
+}
+
+/** The no-AI call for help, in Turkish: "I need help. I am near X, 1,4 km east of it." */
+fun turkishHelp(landmark: String, km: Double, bearing: Double): String {
+    val dir = turkishDirection(bearing)
+    val of = dir + if (Regex("[eiöü][^aeıioöuü]*$").containsMatchIn(dir)) "nde" else "nda"
+    return "Yardıma ihtiyacım var. $landmark yakınındayım, ${trDistance(km)} $of."
+}
+
+private val units = listOf("", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz")
+private val tens = listOf("", "on", "yirmi", "otuz", "kırk", "elli", "altmış", "yetmiş", "seksen", "doksan")
+
+private fun spell(n: Int): String = if (n == 0) "sıfır" else listOfNotNull(
+    (n / 1000).takeIf { it > 0 }?.let { if (it == 1) "bin" else "${spell(it)} bin" },
+    (n / 100 % 10).takeIf { it > 0 }?.let { if (it == 1) "yüz" else "${units[it]} yüz" },
+    tens[n / 10 % 10].ifEmpty { null },
+    units[n % 10].ifEmpty { null },
+).joinToString(" ")
+
+private val sounds = mapOf(
+    'a' to "ah", 'e' to "eh", 'ı' to "uh", 'i' to "ee", 'o' to "oh", 'ö' to "ur", 'u' to "oo", 'ü' to "ew",
+    'c' to "j", 'ç' to "ch", 'ş' to "sh", 'j' to "zh", 'ğ' to "",
+)
+private const val VOWELS = "aeıioöuü"
+
+/** Read-it-like-English spelling of Turkish. Syllables are regular: a consonant before a vowel starts one. */
+fun pronounce(turkish: String): String {
+    val spoken = turkish
+        .replace(Regex("(\\d+),(\\d+)")) { "${spell(it.groupValues[1].toInt())} virgül ${spell(it.groupValues[2].toInt())}" }
+        .replace(Regex("\\d+")) { spell(it.value.toInt()) }
+        .replace(Regex("(?<!\\p{L})km(?!\\p{L})"), "kilometre").replace(Regex("(?<!\\p{L})m(?!\\p{L})"), "metre")
+        .replace("&", "ve")
+    return Regex("\\p{L}+").replace(spoken) { match ->
+        val word = match.value.lowercase(tr).replace('â', 'a')
+        val starts = word.indices.filter { i -> i > 0 && word[i] in VOWELS }
+            .map { i -> if (word[i - 1] in VOWELS) i else i - 1 }.filter { it > 0 && word.take(it).any { c -> c in VOWELS } }
+        (listOf(0) + starts + word.length).zipWithNext { from, to ->
+            word.substring(from, to).map { sounds[it] ?: it.toString() }.joinToString("")
+        }.joinToString("-")
+    }
 }
 
 /** Rejects a number not in the facts, a direction on the wrong distance, or no nearest place. */

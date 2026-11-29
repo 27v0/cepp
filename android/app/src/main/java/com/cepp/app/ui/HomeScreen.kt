@@ -128,8 +128,6 @@ private class FlaredBottom(private val radius: Dp) : Shape {
 @Composable
 private fun Hero(vm: CeppViewModel, onOpen: (String) -> Unit, modifier: Modifier) {
     val city = vm.city
-    val hour = remember { LocalTime.now().hour }
-    val greeting = if (hour < 12) "Good morning" else if (hour < 18) "Good afternoon" else "Good evening"
     Box(modifier.clip(FlaredBottom(HeroRadius)).background(Color(0xFF2B2A27))) {
         AssetImage(city.cover, Modifier.fillMaxSize(), maxWidthPx = 2000)
         Box(
@@ -148,7 +146,6 @@ private fun Hero(vm: CeppViewModel, onOpen: (String) -> Unit, modifier: Modifier
                 Text(city.name, Modifier.weight(1f, fill = false), color = Color.White, fontSize = 34.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.03).em)
                 Icon(painterResource(R.drawable.ic_chevron_down), null, Modifier.offset(y = 4.dp).size(24.dp), tint = Color.White)
             }
-            Label("$greeting · ${city.country}", 9.sp, Color.White.copy(alpha = 0.75f), Modifier.padding(top = 6.dp))
         }
         Row(
             Modifier
@@ -199,6 +196,7 @@ private fun FriendTile(city: City, here: LatLng?, idea: String?, onAsk: (String)
         }
         Text(
             suggestion.text,
+            Modifier.weight(1f, fill = false), // large font: cut the text, not the row under it
             fontFamily = InstrumentSerif,
             fontSize = 19.sp,
             lineHeight = 22.sp,
@@ -207,7 +205,7 @@ private fun FriendTile(city: City, here: LatLng?, idea: String?, onAsk: (String)
         )
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(7.dp).background(LedOff, CircleShape))
-            Label("Friend", 8.sp, modifier = Modifier.padding(start = 6.dp).weight(1f))
+            Label("Cepp", 8.sp, modifier = Modifier.padding(start = 6.dp).weight(1f))
             Icon(painterResource(R.drawable.ic_arrow_up_right), null, Modifier.size(16.dp), tint = Ink)
         }
     }

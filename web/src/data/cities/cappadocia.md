@@ -278,7 +278,7 @@ time: morning
 
 ### Essentials
 id: essentials
-The first-timer's Cappadocia: what a friend would never let you skip.
+The first-timer's Cappadocia: what Cepp would never let you skip.
 - balloon
 - goreme-open-air
 - dark-church
@@ -465,6 +465,148 @@ Fewer tickets, more tea: villages, walks and long lunches.
 - pharmacy | Ergün Eczanesi: 38.63304, 34.73785 · +90 384 213 2198
 - pharmacy | Kara Eczanesi: 38.27784, 34.36956 · +90 552 812 0973
 - pharmacy | ECZANE Göreme: 38.67261, 34.73568
+
+## Towns
+> Village and town points from OpenStreetMap (ODbL). Used by SOS to name the area.
+
+- Acıgöl / Nevşehir: 38.5502, 34.5090
+- Akmezar / Aksaray: 38.4607, 34.3155
+- Aktepe / Nevşehir: 38.6906, 34.8712
+- Alacaşar / Nevşehir: 38.6211, 34.5923
+- Alanyurt / Aksaray: 38.3414, 34.3161
+- Alay / Niğde: 38.2548, 34.7029
+- Alayhanı / Aksaray: 38.5330, 34.3309
+- Avanos / Nevşehir: 38.7187, 34.8469
+- Ayvalı / Nevşehir: 38.5477, 34.8696
+- Ağcaşar / Niğde: 38.3208, 34.7276
+- Ağıllı / Nevşehir: 38.4742, 34.5070
+- Babakonağı / Aksaray: 38.6040, 34.2648
+- Bahçeli / Nevşehir: 38.5478, 34.8473
+- Balcın / Nevşehir: 38.6117, 34.6252
+- Basansarnıç / Nevşehir: 38.6783, 34.5336
+- Bayındır / Aksaray: 38.5903, 34.3262
+- Bağlama / Niğde: 38.2421, 34.6616
+- Bağlıca / Nevşehir: 38.6367, 34.4235
+- Başköy / Kayseri: 38.3922, 34.9398
+- Bebek / Aksaray: 38.5024, 34.2097
+- Bekarlar / Aksaray: 38.3855, 34.4273
+- Belisırma / Aksaray: 38.2677, 34.2906
+- Bozcatepe / Aksaray: 38.5640, 34.3721
+- Bozcayurt / Aksaray: 38.3346, 34.3895
+- Bozköy / Niğde: 38.2362, 34.4838
+- Boğaz / Nevşehir: 38.5458, 34.6330
+- Bölükören / Nevşehir: 38.6450, 34.4098
+- Camiliören / Aksaray: 38.5042, 34.3898
+- Ceceli / Aksaray: 38.7301, 34.2478
+- Cemil / Nevşehir: 38.5230, 34.9330
+- Demirci / Aksaray: 38.3776, 34.2875
+- Derbentbaşı / Kayseri: 38.4122, 34.9177
+- Derinkuyu / Nevşehir: 38.3744, 34.7336
+- Divarlı / Niğde: 38.2045, 34.4655
+- Doğala / Nevşehir: 38.4316, 34.5904
+- Doğantarla / Aksaray: 38.3628, 34.2147
+- Edikli / Niğde: 38.2441, 34.9527
+- Emmiler / Nevşehir: 38.7731, 34.3791
+- Eğrikuyu / Nevşehir: 38.7375, 34.5348
+- Gaziemir / Aksaray: 38.3518, 34.3887
+- Gökçetoprak / Nevşehir: 38.6581, 34.3022
+- Göre / Nevşehir: 38.5900, 34.7144
+- Göreme / Nevşehir: 38.6421, 34.8296
+- Gösterli / Niğde: 38.3329, 34.4955
+- Gülağaç / Aksaray: 38.3941, 34.3461
+- Gülpınar / Aksaray: 38.4187, 34.3637
+- Gülpınar / Nevşehir: 38.7070, 34.4902
+- Gülşehir / Nevşehir: 38.7426, 34.6193
+- Güneyce / Nevşehir: 38.4884, 34.8487
+- Güvercinlik / Nevşehir: 38.5543, 34.7521
+- Güzelyurt / Aksaray: 38.2779, 34.3714
+- Güzelöz / Kayseri: 38.3867, 34.9562
+- Hamzalı / Nevşehir: 38.7629, 34.3906
+- Hasa / Niğde: 38.2209, 34.7042
+- Ihlara / Aksaray: 38.2384, 34.3065
+- Ilısu / Aksaray: 38.2337, 34.3410
+- Karacaören / Nevşehir: 38.5349, 34.5957
+- Karacaören / Nevşehir: 38.6167, 34.9751
+- Karacaşar / Nevşehir: 38.6993, 34.5748
+- Karain / Nevşehir: 38.5899, 34.9907
+- Karakova / Aksaray: 38.5646, 34.3034
+- Karakuyu / Aksaray: 38.5236, 34.2764
+- Karapınar / Nevşehir: 38.5152, 34.5490
+- Karlık / Nevşehir: 38.5589, 34.9851
+- Kavak / Nevşehir: 38.5734, 34.8221
+- Kaymaklı / Nevşehir: 38.4608, 34.7509
+- Kayırlı / Niğde: 38.3130, 34.5031
+- Kiledere / Niğde: 38.3074, 34.6913
+- Kozluca / Nevşehir: 38.6085, 34.4038
+- Kurugöl / Nevşehir: 38.4348, 34.5148
+- Kuyulutatlar / Nevşehir: 38.3712, 34.5624
+- Kömürcü / Niğde: 38.2784, 34.5731
+- Küçük Pörnekler / Aksaray: 38.6118, 34.2074
+- Kızılkaya / Aksaray: 38.3566, 34.2337
+- Kızılkaya / Nevşehir: 38.6977, 34.4194
+- Mazı / Nevşehir: 38.4696, 34.8387
+- Mikail Koç / Nevşehir: 38.7324, 34.3589
+- Mustafapaşa / Nevşehir: 38.5834, 34.8969
+- Nar / Nevşehir: 38.6404, 34.7160
+- Nar / Niğde: 38.3286, 34.4461
+- Nevşehir / Nevşehir: 38.6250, 34.7151
+- Orhanlı / Niğde: 38.2998, 34.8859
+- Ortahisar / Nevşehir: 38.6215, 34.8652
+- Osmanlı / Aksaray: 38.4959, 34.3628
+- Ovalıbağ / Niğde: 38.2088, 34.4408
+- Ovaören / Nevşehir: 38.6352, 34.2915
+- Ozancık / Aksaray: 38.6677, 34.2004
+- Oğulkaya / Nevşehir: 38.7547, 34.3780
+- Pörnekler / Aksaray: 38.6288, 34.2068
+- Pınarbaşı / Aksaray: 38.4453, 34.2731
+- Saratlı / Aksaray: 38.4506, 34.2350
+- Sarıhıdır / Nevşehir: 38.7360, 34.9287
+- Satansarı / Aksaray: 38.7750, 34.2602
+- Selime / Aksaray: 38.3084, 34.2564
+- Sivrihisar / Aksaray: 38.2637, 34.4130
+- Sofular / Aksaray: 38.3489, 34.4319
+- Sofular / Nevşehir: 38.7107, 34.9923
+- Soğanlı / Kayseri: 38.3454, 34.9694
+- Sulusaray / Nevşehir: 38.6966, 34.7178
+- Susadı / Aksaray: 38.5534, 34.2080
+- Suvermez / Nevşehir: 38.3708, 34.6488
+- Süleymanhüyüğü / Aksaray: 38.5023, 34.3244
+- Tatların / Nevşehir: 38.6348, 34.4700
+- Tatlıca / Aksaray: 38.5563, 34.2397
+- Taşkınpaşa / Nevşehir: 38.4939, 34.9479
+- Tepeköy / Nevşehir: 38.5801, 34.5648
+- Terlemez / Nevşehir: 38.7343, 34.3026
+- Tilköy / Nevşehir: 38.4183, 34.8176
+- Topaç / Nevşehir: 38.4776, 34.5602
+- Tırhan / Niğde: 38.2402, 34.7071
+- Ulaşlı / Nevşehir: 38.6698, 34.9546
+- Uzunkaya / Aksaray: 38.2916, 34.2157
+- Uçhisar / Nevşehir: 38.6294, 34.8046
+- Yakatarla / Nevşehir: 38.7310, 34.3580
+- Yalman / Aksaray: 38.5350, 34.3978
+- Yalıntaş / Nevşehir: 38.6972, 34.3443
+- Yaprakhisar / Aksaray: 38.2942, 34.2642
+- Yazıhüyük / Nevşehir: 38.3431, 34.6395
+- Yeşilgölcük / Niğde: 38.2242, 34.7796
+- Yeşilöz / Nevşehir: 38.5410, 34.9929
+- Yeşilöz / Nevşehir: 38.7799, 34.6844
+- Yuva / Nevşehir: 38.5767, 34.4146
+- Çakıllı / Nevşehir: 38.4285, 34.6577
+- Çardak / Nevşehir: 38.5507, 34.7667
+- Çat / Nevşehir: 38.6774, 34.6565
+- Çatalsu / Aksaray: 38.4048, 34.2124
+- Çavuşin / Nevşehir: 38.6708, 34.8395
+- Çağlayan / Aksaray: 38.4953, 34.2378
+- Çiftlik / Nevşehir: 38.6777, 34.4909
+- Çullar / Nevşehir: 38.6708, 34.3929
+- Çökek / Nevşehir: 38.6837, 34.9458
+- Özlüce / Nevşehir: 38.4546, 34.6793
+- Özyayla / Nevşehir: 38.4929, 34.6318
+- Ürgüp / Nevşehir: 38.6301, 34.9116
+- İbrahimpaşa / Nevşehir: 38.6009, 34.8492
+- İcik / Nevşehir: 38.5020, 34.6033
+- İnallı / Nevşehir: 38.5792, 34.5071
+- Şahinefendi / Nevşehir: 38.4696, 34.9483
 
 ## Phrases
 

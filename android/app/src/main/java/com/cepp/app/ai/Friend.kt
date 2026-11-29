@@ -270,9 +270,9 @@ suspend fun pickPlaces(city: City, request: String, here: LatLng?): PlacePick {
 suspend fun describeLocation(city: City, facts: SosFacts): Pair<String, Origin>? {
     // the direction and spelled-number checks only know Turkish so far
     if (city.localLanguage != "Turkish") return null
-    val prompt = "A tourist in ${city.name} is calling the 112 emergency operator. Write what they should read out, in Turkish, first person, at most 3 short sentences and 45 words.\n" +
-        "Give each PLACE with its \"say exactly\" phrase word for word, then the road. Add at most one short \"Looks like\" detail, without numbers, translated into Turkish. Every word must be Turkish except names.\n" +
-        "Use ONLY the facts below. Do not add any number, name, direction or detail that is not in them. Write every number as digits, exactly as given. No GPS coordinates, no greeting.\n\n" +
+    val prompt = "A tourist in ${city.name} is calling the 112 emergency operator. Write what they read out, in plain Turkish, first person, at most 2 short sentences after the opening and 25 words in total.\n" +
+        "Start with exactly \"Yardıma ihtiyacım var.\" Then the PLACE with its \"say exactly\" phrase word for word, then the road if there is one. No scenery, no greeting, no GPS coordinates.\n" +
+        "Use ONLY the facts below. Do not add any number, name, direction or detail that is not in them. Write every number as digits, exactly as given.\n\n" +
         facts.lines.joinToString("\n")
     repeat(2) {
         try {

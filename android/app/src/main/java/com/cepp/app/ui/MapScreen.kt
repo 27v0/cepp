@@ -2,12 +2,21 @@ package com.cepp.app.ui
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.net.Uri
 import android.view.Gravity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -52,6 +61,7 @@ import com.cepp.app.ai.Origin
 import com.cepp.app.data.*
 import com.cepp.app.ui.theme.*
 import java.io.File
+import org.json.JSONObject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.maplibre.android.MapLibre
@@ -61,13 +71,16 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
+import org.maplibre.android.style.layers.FillLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.LineString
+import org.maplibre.geojson.MultiLineString
 import org.maplibre.geojson.Point
+import org.maplibre.geojson.Polygon
 import org.maplibre.android.geometry.LatLng as GeoPoint
 
 private fun LatLng.geo() = GeoPoint(lat, lng)
@@ -91,6 +104,91 @@ private fun offlineStyle(context: Context, file: String): String {
     }
     return context.assets.open("map/style.json").bufferedReader().use { it.readText() }
         .replace("\"PMTILES\"", "\"pmtiles://file://${target.absolutePath}\"")
+}
+
+/** Real district outlines of the city, baked by web/scripts/city-area.mjs. */
+internal class Area(val rings: List<List<Point>>, val borders: List<List<Point>>)
+
+internal fun loadArea(context: Context, mapFile: String): Area? = runCatching {
+    val json = JSONObject(context.assets.open("map/${mapFile.removeSuffix(".pmtiles")}.area.json").bufferedReader().use { it.readText() })
+    fun lines(key: String) = json.getJSONArray(key).let { all ->
+        List(all.length()) { i ->
+            val line = all.getJSONArray(i)
+            List(line.length()) { j -> line.getJSONArray(j).let { Point.fromLngLat(it.getDouble(0), it.getDouble(1)) } }
+        }
+    }
+    Area(lines("rings"), lines("borders"))
+}.getOrNull()
+
+private fun Area.bounds() = LatLngBounds.Builder().includes(rings.flatten().map { GeoPoint(it.latitude(), it.longitude()) }).build()
+
+/** One repeat of the app's background (see logoPattern): rows 60dp apart, each stepping 30dp sideways. */
+internal fun logoTile(context: Context): Bitmap {
+    val d = context.resources.displayMetrics.density
+    val bitmap = Bitmap.createBitmap((80 * d).toInt(), (480 * d).toInt(), Bitmap.Config.ARGB_8888)
+    bitmap.density = context.resources.displayMetrics.densityDpi
+    val canvas = Canvas(bitmap)
+    canvas.drawColor(Paper.toArgb())
+    val logo = context.getDrawable(R.drawable.ic_cepp)!!.mutate()
+    logo.setTint(Ink.toArgb())
+    logo.alpha = 15
+    val rowHeight = bitmap.height / 8f
+    repeat(8) { row ->
+        val shift = (row * 3 % 8) * bitmap.width / 8
+        for (x in listOf(shift - bitmap.width, shift)) {
+            logo.setBounds(x, (row * rowHeight).toInt(), x + (32 * d).toInt(), (row * rowHeight + 36.8f * d).toInt())
+            logo.draw(canvas)
+        }
+    }
+    return bitmap
+}
+
+/** Covers everything outside the area with our pattern, like the edge of a game map. */
+private fun maskOutside(style: Style, area: Area, tile: Bitmap) {
+    style.addImage("logos", tile)
+    val world = listOf(-180.0 to -85.0, 180.0 to -85.0, 180.0 to 85.0, -180.0 to 85.0, -180.0 to -85.0)
+        .map { Point.fromLngLat(it.first, it.second) }
+    style.addSource(GeoJsonSource("outside", Feature.fromGeometry(Polygon.fromLngLats(listOf(world) + area.rings))))
+    style.addLayer(FillLayer("outside", "outside").withProperties(PropertyFactory.fillPattern("logos")))
+    style.addSource(GeoJsonSource("borders", Feature.fromGeometry(MultiLineString.fromLngLats(area.borders))))
+    style.addLayer(LineLayer("borders", "borders").withProperties(PropertyFactory.lineColor(0xFF8A877F.toInt()), PropertyFactory.lineWidth(1f), PropertyFactory.lineDasharray(arrayOf(3f, 2f))))
+    style.addSource(GeoJsonSource("edge", Feature.fromGeometry(MultiLineString.fromLngLats(area.rings))))
+    style.addLayer(LineLayer("edge", "edge").withProperties(PropertyFactory.lineColor(Ink.toArgb()), PropertyFactory.lineWidth(2.5f), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)))
+}
+
+/** [top] with the edges of two more cards peeking out under it. Swipe up (or tap an edge) for the list. */
+@Composable
+private fun CardStack(onOpen: () -> Unit, top: @Composable () -> Unit) {
+    Box(Modifier.swipeVertically(up = onOpen)) {
+        // deepest first, so each card covers the one below it
+        listOf(2, 1).forEach { depth ->
+            Box(
+                Modifier.matchParentSize().padding(horizontal = (depth * 12).dp).offset(y = (depth * 9).dp)
+                    .shadow(6.dp, RoundedCornerShape(PanelRadius)).background(Card, RoundedCornerShape(PanelRadius))
+                    .border(1.dp, Rule, RoundedCornerShape(PanelRadius)),
+            )
+        }
+        top()
+        Box(
+            Modifier.align(Alignment.BottomCenter).offset(y = 22.dp).fillMaxWidth().height(22.dp)
+                .clickable(onClickLabel = "All places", role = Role.Button, onClick = onOpen)
+                .semantics { contentDescription = "All places" },
+        )
+    }
+    Spacer(Modifier.height(14.dp))
+}
+
+private fun Modifier.swipeVertically(up: () -> Unit = {}, down: () -> Unit = {}) = pointerInput(Unit) {
+    var total = 0f
+    detectVerticalDragGestures(
+        onDragStart = { total = 0f },
+        onDragEnd = {
+            if (total < -40.dp.toPx()) up() else if (total > 40.dp.toPx()) down()
+        },
+    ) { change, amount ->
+        change.consume()
+        total += amount
+    }
 }
 
 /** Centres a child on a map coordinate; reading [frame] re-places it whenever the camera moves. */
@@ -161,7 +259,12 @@ fun MapScreen(vm: CeppViewModel, onAsk: (String) -> Unit) {
                 frame++
                 near = m.cameraPosition.zoom >= 11.3
             }
+            val area = loadArea(context, file)
+            // the camera can't wander off into the grey
+            area?.let { m.setLatLngBoundsForCameraTarget(it.bounds()) }
+            m.setMinZoomPreference(7.0)
             m.setStyle(Style.Builder().fromJson(json)) { loaded ->
+                area?.let { maskOutside(loaded, it, logoTile(context)) }
                 map = m
                 style = loaded
             }
@@ -253,16 +356,7 @@ fun MapScreen(vm: CeppViewModel, onAsk: (String) -> Unit) {
             } else {
                 // OpenStreetMap's licence asks for this to stay visible
                 Label("© OpenStreetMap · Protomaps", 7.sp, Muted, Modifier.align(Alignment.End))
-                PlaceCard(selected, vm.here, onAsk)
-                Row(
-                    Modifier.height(40.dp).shadow(8.dp, CircleShape).clip(CircleShape).background(Ink)
-                        .clickable(role = Role.Button) { listOpen = true }.padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Icon(painterResource(R.drawable.ic_list), null, Modifier.size(14.dp), tint = Color.White)
-                    Label("All ${city.places.size} places", 9.sp, Color.White)
-                }
+                CardStack(onOpen = { listOpen = true }) { PlaceCard(selected, vm.here, onAsk) }
             }
         }
     }
@@ -317,7 +411,7 @@ private fun AskBar(city: String, asking: Boolean, onAsk: (String) -> Unit) {
             keyboardActions = KeyboardActions(onSearch = { send() }),
             modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
             decorationBox = { field ->
-                if (text.isEmpty()) Text(if (asking) "Finding places…" else "Ask your friend: quiet sunset in $city?", color = Muted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (text.isEmpty()) Text(if (asking) "Finding places…" else "Ask Cepp: quiet sunset in $city?", color = Muted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 field()
             },
         )
@@ -402,8 +496,24 @@ private fun PlaceCard(place: Place, here: LatLng?, onAsk: (String) -> Unit) {
 @Composable
 private fun PlaceList(city: City, here: LatLng?, onClose: () -> Unit, onPick: (Place) -> Unit) {
     val sorted = if (here == null) city.places else city.places.sortedBy { distanceKm(here, it.coords) }
-    Column(Modifier.fillMaxWidth().heightIn(max = 380.dp).shadow(12.dp, RoundedCornerShape(PanelRadius)).panel()) {
-        Row(Modifier.padding(start = 20.dp, end = 10.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    val close by rememberUpdatedState(onClose)
+    val pullDown = remember {
+        object : NestedScrollConnection {
+            var pulled = 0f
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput) pulled += available.y.coerceAtLeast(0f)
+                return Offset.Zero
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (pulled > 80f) close()
+                pulled = 0f
+                return Velocity.Zero
+            }
+        }
+    }
+    Column(Modifier.fillMaxWidth().heightIn(max = 380.dp).shadow(12.dp, RoundedCornerShape(PanelRadius)).panel().nestedScroll(pullDown)) {
+        Row(Modifier.swipeVertically(down = { close() }).padding(start = 20.dp, end = 10.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Label(if (here != null) "Closest first · GPS" else "All places", 9.sp, modifier = Modifier.weight(1f))
             RoundButton(R.drawable.ic_close, "Close list", onClick = onClose)
         }

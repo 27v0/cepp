@@ -94,7 +94,7 @@ fun DiscoverScreen(city: City, here: LatLng?, onClose: () -> Unit, onMap: (Place
     }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         VerticalPager(pager, Modifier.nestedScroll(edges)) { page ->
-            Reel(places[page], here, page, places.size, { onMap(places[page]) }) {
+            Reel(places[page], here, page == pager.settledPage, page == places.lastIndex, { onMap(places[page]) }) {
                 onAsk("Tell me the story of ${places[page].name} (${places[page].localName}) and what I should watch out for on-site.")
             }
         }
@@ -121,9 +121,11 @@ private fun Pill(text: String, background: Color, content: Color, modifier: Modi
 }
 
 @Composable
-private fun Reel(place: Place, here: LatLng?, index: Int, total: Int, onMap: () -> Unit, onAsk: () -> Unit) {
+private fun Reel(place: Place, here: LatLng?, active: Boolean, last: Boolean, onMap: () -> Unit, onAsk: () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         AssetImage(place.image!!, Modifier.fillMaxSize())
+        // the photo stays underneath until the clip's first frame; only the reel on screen plays
+        if (active) place.video?.let { LoopingVideo(it, Modifier.fillMaxSize()) }
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.4f), 0.45f to Color.Black.copy(alpha = 0.1f), 1f to Color.Black.copy(alpha = 0.88f)),
@@ -138,10 +140,10 @@ private fun Reel(place: Place, here: LatLng?, index: Int, total: Int, onMap: () 
             Text(place.tip, color = Color.White.copy(alpha = 0.65f), fontSize = 13.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
             Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Pill("Take me there", Color.White, Ink, Modifier.weight(1f), onMap)
-                Pill("Ask friend", Color.White.copy(alpha = 0.1f), Color.White, Modifier.weight(1f), onAsk)
+                Pill("Ask Cepp", Color.White.copy(alpha = 0.1f), Color.White, Modifier.weight(1f), onAsk)
             }
             Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(String.format(java.util.Locale.US, "%02d/%02d", index + 1, total) + if (index == total - 1) "  ↑ chat" else "", fontFamily = Doto, fontWeight = FontWeight.Black, fontSize = 13.sp, color = Color.White.copy(alpha = 0.6f))
+                if (last) Label("↑ chat", 9.sp, Color.White.copy(alpha = 0.6f))
                 Text(place.credit, Modifier.weight(1f).padding(start = 16.dp), fontSize = 9.sp, color = Color.White.copy(alpha = 0.55f), textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }

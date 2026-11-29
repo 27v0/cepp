@@ -32,7 +32,9 @@ import com.cepp.app.data.bearingDeg
 import com.cepp.app.data.compassWord
 import com.cepp.app.data.distanceKm
 import com.cepp.app.data.formatKm
-import com.cepp.app.data.turkishDirection
+import com.cepp.app.data.areaName
+import com.cepp.app.data.pronounce
+import com.cepp.app.data.turkishHelp
 import com.cepp.app.ui.theme.*
 import java.util.Locale
 
@@ -55,9 +57,9 @@ fun SosScreen(vm: CeppViewModel, onClose: () -> Unit) {
     if (here != null && landmark != null) {
         val km = distanceKm(landmark.coords, here)
         val deg = bearingDeg(landmark.coords, here)
-        english = "I need help. I am about ${formatKm(km)} ${compassWord(deg)} of ${landmark.name}."
+        english = "I need help. I am ${formatKm(km)} ${compassWord(deg)} of ${landmark.name}."
         local = if (city.localLanguage == "Turkish") {
-            "Acil durum. Bulunduğum yer: ${landmark.localName}, yaklaşık ${formatKm(km).replace('.', ',')} ${turkishDirection(deg)}."
+            turkishHelp(landmark.localName, km, deg)
         } else {
             null
         }
@@ -100,32 +102,44 @@ fun SosScreen(vm: CeppViewModel, onClose: () -> Unit) {
         Column(Modifier.padding(top = 20.dp).fillMaxWidth().border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(22.dp)).padding(20.dp)) {
             Label("Your position · GPS (no signal needed)", 10.sp, Color.White.copy(alpha = 0.75f))
             if (coords != null) {
-                Text(coords.replace(", ", "\n"), fontFamily = Doto, fontWeight = FontWeight.Black, fontSize = 24.sp, lineHeight = 30.sp, color = Color.White, modifier = Modifier.padding(top = 8.dp))
-                Text("±${accuracy.toInt()} m", fontFamily = SpaceMono, fontSize = 12.sp, color = Color.White.copy(alpha = 0.8f))
+                here.let { city.areaName(it) }?.let { area ->
+                    Text("Near $area", color = Color.White, fontSize = 22.sp, lineHeight = 27.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+                    if (city.localLanguage == "Turkish") Text(pronounce(area.replace(" / ", ", ")), color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp)
+                }
+                Text(coords, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
+                Text("±${accuracy.toInt()} m", fontSize = 12.sp, color = Color.White.copy(alpha = 0.8f))
             } else {
                 Text("Waiting for a location fix. Check that location is on, or describe the last place you passed.", color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
             }
         }
 
         if (vm.sosWriting) Label("Writing directions from the map…", 9.sp, Color.White.copy(alpha = 0.75f), Modifier.padding(top = 16.dp))
-        vm.sosLine?.let { (line, origin) ->
+        // One Turkish call for help: the checked AI wording when there is one, else the template
+        val ai = vm.sosLine
+        (ai?.first ?: local)?.let { line ->
             Column(Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).clickable(onClickLabel = "Read aloud") { speak(line, Locale.forLanguageTag("tr-TR")) }.padding(18.dp)) {
-                Label(if (origin == Origin.ON_DEVICE) "On this phone · location never sent" else "Gemini · cloud", 9.sp, Color(0xFFB0121A))
-                Label("Checked against map data", 9.sp, Color(0xFFB0121A))
+                Label(
+                    when (ai?.second) {
+                        null -> "Say this in Turkish"
+                        Origin.ON_DEVICE -> "Say this · written on this phone"
+                        else -> "Say this · Gemini cloud"
+                    },
+                    9.sp, Color(0xFFB0121A),
+                )
                 Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("“$line”", Modifier.weight(1f), color = Ink, fontSize = 18.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold)
+                    Text(line, Modifier.weight(1f), color = Ink, fontSize = 18.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold)
                     Icon(painterResource(R.drawable.ic_volume_2), "Read aloud", Modifier.padding(start = 12.dp).size(22.dp), tint = Red)
                 }
+                Text(pronounce(line), color = Color(0xFF6B6A66), fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 8.dp))
             }
         }
-
-        listOfNotNull(english?.let { it to Locale.US }, local?.let { it to Locale.forLanguageTag("tr-TR") }).forEach { (line, locale) ->
+        english?.let { line ->
             Row(
                 Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.1f))
-                    .clickable(onClickLabel = "Read aloud") { speak(line, locale) }.padding(18.dp),
+                    .clickable(onClickLabel = "Read aloud") { speak(line, Locale.US) }.padding(18.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("“$line”", Modifier.weight(1f), color = Color.White, fontSize = 18.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold)
+                Text(line, Modifier.weight(1f), color = Color.White, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold)
                 Icon(painterResource(R.drawable.ic_volume_2), null, Modifier.padding(start = 12.dp).size(22.dp), tint = Color.White)
             }
         }

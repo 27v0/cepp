@@ -163,7 +163,7 @@ Short and quiet; a good start before or after the main site.
 
 ### Essentials
 id: essentials
-What a friend would never let you skip.
+what Cepp would never let you skip.
 - siq-walk
 - petra-treasury
 - monastery-climb

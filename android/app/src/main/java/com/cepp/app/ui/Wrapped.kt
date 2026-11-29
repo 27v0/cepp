@@ -4,7 +4,9 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
+import android.graphics.BitmapShader
+import android.graphics.DashPathEffect
+import android.graphics.Path
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
@@ -39,10 +41,11 @@ import com.cepp.app.data.*
 import com.cepp.app.ui.theme.*
 import java.io.File
 import java.time.LocalDate
+import kotlin.math.cos
 
 // Port of the "Wrapped" story in web/src/components/TripSheet.tsx.
 
-private class Wrap(val places: List<TripItem>, val acts: List<TripItem>, val km: Int, val deepest: Int, val persona: String, val line: String)
+private class Wrap(val visited: List<Place>, val places: List<TripItem>, val acts: List<TripItem>, val km: Int, val deepest: Int, val persona: String, val line: String)
 
 private fun wrapOf(vm: CeppViewModel, items: List<TripItem>): Wrap {
     val checked = items.filter { it.key in vm.done }.sortedBy { vm.checkedAt(it.key) }
@@ -61,7 +64,54 @@ private fun wrapOf(vm: CeppViewModel, items: List<TripItem>): Wrap {
     }
     val ids = places.map { it.key.substringAfter(':') }
     val deepest = if ("derinkuyu" in ids) 85 else if ("kaymakli" in ids) 40 else 0
-    return Wrap(places, checked.filter { !it.isPlace }, Math.round(km).toInt(), deepest, persona, line)
+    val visited = checked.mapNotNull(::placeOf).distinct()
+    return Wrap(visited, places, checked.filter { !it.isPlace }, Math.round(km).toInt(), deepest, persona, line)
+}
+
+/** Bird's-eye view of the trip on the game map: the places visited, joined into a red star. */
+private fun drawTripMap(context: Context, canvas: Canvas, city: City, visited: List<Place>) {
+    val frame = RectF(0f, 0f, 1080f, 1060f)
+    canvas.save()
+    canvas.clipRect(frame)
+    canvas.drawRect(frame, Paint().apply { shader = BitmapShader(logoTile(context), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT) })
+
+    // zoom to what was visited; the star sits between the header and the title
+    val points = visited.map { it.coords }.ifEmpty { listOf(city.center) }
+    val mid = LatLng((points.minOf { it.lat } + points.maxOf { it.lat }) / 2, (points.minOf { it.lng } + points.maxOf { it.lng }) / 2)
+    val squeeze = cos(Math.toRadians(mid.lat))
+    val wide = maxOf((points.maxOf { it.lng } - points.minOf { it.lng }) * squeeze, 0.04)
+    val tall = maxOf(points.maxOf { it.lat } - points.minOf { it.lat }, 0.04)
+    val scale = minOf(860 / wide, 560 / tall)
+    fun x(lng: Double) = (540 + (lng - mid.lng) * squeeze * scale).toFloat()
+    fun y(lat: Double) = (460 - (lat - mid.lat) * scale).toFloat()
+
+    fun stroke(color: Int, width: Float) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        this.color = color
+        strokeWidth = width
+        strokeJoin = Paint.Join.ROUND
+        strokeCap = Paint.Cap.ROUND
+    }
+    city.mapFile?.let { loadArea(context, it) }?.let { area ->
+        fun path(line: List<org.maplibre.geojson.Point>) = Path().apply {
+            line.forEachIndexed { i, p -> if (i == 0) moveTo(x(p.longitude()), y(p.latitude())) else lineTo(x(p.longitude()), y(p.latitude())) }
+        }
+        area.rings.forEach { canvas.drawPath(path(it), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFEFEEE9.toInt() }) }
+        val dashed = stroke(0xFF8A877F.toInt(), 3f).apply { pathEffect = DashPathEffect(floatArrayOf(14f, 10f), 0f) }
+        area.borders.forEach { canvas.drawPath(path(it), dashed) }
+        area.rings.forEach { canvas.drawPath(path(it), stroke(0xFF111111.toInt(), 7f)) }
+    }
+    val red = 0xFFD71921.toInt()
+    starEdges(visited.map { it.coords }).forEach { (a, b) ->
+        val from = visited[a].coords
+        val to = visited[b].coords
+        canvas.drawLine(x(from.lng), y(from.lat), x(to.lng), y(to.lat), stroke(red, 7f))
+    }
+    visited.forEach {
+        canvas.drawCircle(x(it.coords.lng), y(it.coords.lat), 17f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() })
+        canvas.drawCircle(x(it.coords.lng), y(it.coords.lat), 11f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = red })
+    }
+    canvas.restore()
 }
 
 /** The 1080×1920 share card. */
@@ -69,17 +119,8 @@ private fun renderCard(context: Context, city: City, wrap: Wrap): Bitmap {
     val card = Bitmap.createBitmap(1080, 1920, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(card)
     canvas.drawColor(0xFF111111.toInt())
-    runCatching {
-        val cover = context.assets.open(city.cover).use { BitmapFactory.decodeStream(it) }
-        val scale = maxOf(1080f / cover.width, 1060f / cover.height)
-        val w = cover.width * scale
-        val h = cover.height * scale
-        canvas.save()
-        canvas.clipRect(0, 0, 1080, 1060)
-        canvas.drawBitmap(cover, null, RectF((1080 - w) / 2, (1060 - h) / 2, (1080 + w) / 2, (1060 + h) / 2), Paint(Paint.FILTER_BITMAP_FLAG))
-        canvas.restore()
-        canvas.drawRect(0f, 600f, 1080f, 1060f, Paint().apply { shader = LinearGradient(0f, 600f, 0f, 1060f, 0x00111111, 0xFF111111.toInt(), Shader.TileMode.CLAMP) })
-    }
+    drawTripMap(context, canvas, city, wrap.visited)
+    canvas.drawRect(0f, 700f, 1080f, 1060f, Paint().apply { shader = LinearGradient(0f, 700f, 0f, 1060f, 0x00111111, 0xFF111111.toInt(), Shader.TileMode.CLAMP) })
     fun text(value: String, x: Float, y: Float, size: Float, font: Int, color: Int = 0xFFF2F1EC.toInt()) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             this.color = color
@@ -92,7 +133,7 @@ private fun renderCard(context: Context, city: City, wrap: Wrap): Bitmap {
         canvas.drawText(value, x, y, paint)
     }
     val faint = 0x99F2F1EC.toInt()
-    text("${city.name.uppercase()} · WRAPPED ${LocalDate.now().year}", 80f, 120f, 30f, R.font.space_mono_bold)
+    text("${city.name.uppercase()} · WRAPPED ${LocalDate.now().year}", 80f, 120f, 30f, R.font.space_mono_bold, 0xFF111111.toInt())
     text(wrap.persona, 80f, 900f, 120f, R.font.inter_tight)
     text(wrap.line, 80f, 975f, 48f, R.font.instrument_serif, 0xBFF2F1EC.toInt())
     listOf(
@@ -107,7 +148,7 @@ private fun renderCard(context: Context, city: City, wrap: Wrap): Bitmap {
         text(label, x, y + 56, 30f, R.font.space_mono_bold, faint)
     }
     wrap.acts.take(3).forEachIndexed { i, a -> text("●  ${a.title}", 80f, 1620f + i * 58, 36f, R.font.inter_tight) }
-    text("CEPP — A FRIEND WHO KNOWS THE CITY", 80f, 1850f, 28f, R.font.space_mono_bold, faint)
+    text("CEPP · MAP © OPENSTREETMAP", 80f, 1850f, 28f, R.font.space_mono_bold, faint)
     canvas.drawCircle(1000f, 1840f, 14f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFD71921.toInt() })
     return card
 }

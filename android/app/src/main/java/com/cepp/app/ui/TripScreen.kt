@@ -11,7 +11,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -49,6 +48,7 @@ fun TripScreen(vm: CeppViewModel, onClose: () -> Unit, onPlan: (question: String
     var picking by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
     var planning by remember { mutableStateOf(false) }
+    var wrapping by remember { mutableStateOf(false) }
     val notIn = vm.city.tripItems(CityList("", "", vm.pool.filter { it !in list.ids }))
 
     Column(Modifier.fillMaxSize().systemBarsPadding()) {
@@ -57,7 +57,7 @@ fun TripScreen(vm: CeppViewModel, onClose: () -> Unit, onPlan: (question: String
                 Column(Modifier.weight(1f)) {
                     Box {
                         Row(
-                            Modifier.height(32.dp).clip(CircleShape).border(1.dp, Rule, CircleShape).clickable { picking = true }.padding(horizontal = 12.dp),
+                            Modifier.height(32.dp).panel(CircleShape).clickable { picking = true }.padding(horizontal = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
@@ -79,9 +79,9 @@ fun TripScreen(vm: CeppViewModel, onClose: () -> Unit, onPlan: (question: String
                 RoundButton(
                     if (editing) R.drawable.ic_check else R.drawable.ic_square_pen,
                     if (editing) "Done editing" else "Edit list",
-                    Modifier.padding(end = 8.dp),
+                    Modifier.padding(end = 8.dp).background(Card, CircleShape),
                 ) { editing = !editing }
-                RoundButton(R.drawable.ic_close, "Close list", onClick = onClose)
+                RoundButton(R.drawable.ic_close, "Close list", Modifier.background(Card, CircleShape), onClick = onClose)
             }
             FlowRow(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 // fills from the start, whichever row was ticked
@@ -91,14 +91,14 @@ fun TripScreen(vm: CeppViewModel, onClose: () -> Unit, onPlan: (question: String
                 val group = items.filter { it.isPlace == places }
                 if (group.isNotEmpty()) Label(heading, 10.sp, modifier = Modifier.padding(top = 32.dp))
                 group.forEachIndexed { i, item ->
-                    if (i > 0) HorizontalDivider(color = Rule)
+                    Spacer(Modifier.height(if (i == 0) 10.dp else 8.dp))
                     if (editing) EditRow(item, "Remove") { vm.edit(item.key.substringAfter(':'), add = false) }
                     else TripRow(item, item.key in vm.done) { vm.toggle(item.key) }
                 }
             }
             if (editing && notIn.isNotEmpty()) {
                 Label("Add to this list", 10.sp, modifier = Modifier.padding(top = 32.dp))
-                notIn.forEach { item -> EditRow(item, "Add") { vm.edit(item.key.substringAfter(':'), add = true) } }
+                notIn.forEach { item -> Spacer(Modifier.height(8.dp)); EditRow(item, "Add") { vm.edit(item.key.substringAfter(':'), add = true) } }
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -112,17 +112,18 @@ fun TripScreen(vm: CeppViewModel, onClose: () -> Unit, onPlan: (question: String
                 Icon(painterResource(R.drawable.ic_cepp), null, Modifier.size(20.dp), tint = Color.White)
                 Text("Plan it with Cepp", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
             }
-            // Wrapped (Wrapped.kt) is parked until its logic is rethought
             Column(
-                Modifier.height(56.dp).panel(CircleShape).padding(horizontal = 16.dp),
+                Modifier.height(56.dp).panel(CircleShape).clickable(enabled = count > 0, role = Role.Button) { wrapping = true }.padding(horizontal = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Icon(painterResource(R.drawable.ic_sparkles), null, Modifier.size(18.dp), tint = Muted)
-                Label("Coming soon", 7.sp)
+                Icon(painterResource(R.drawable.ic_sparkles), null, Modifier.size(18.dp), tint = if (count > 0) Red else Muted)
+                Label("Wrapped", 7.sp)
             }
         }
     }
+
+    if (wrapping) Wrapped(vm, items) { wrapping = false }
 
     if (planning) {
         PlanSheet(list.title, items.size, onDismiss = { planning = false }) { prefs ->
@@ -175,7 +176,7 @@ private fun PlanSheet(title: String, stops: Int, onDismiss: () -> Unit, onPlan: 
 
 @Composable
 private fun EditRow(item: TripItem, action: String, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxWidth().panel(RoundedCornerShape(18.dp)).padding(12.dp, 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         item.image?.let { AssetImage(it, Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)), maxWidthPx = 160) }
         Text(item.title, Modifier.weight(1f), fontSize = 15.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
         Chip(action, action == "Add", onClick = onClick)
@@ -185,7 +186,7 @@ private fun EditRow(item: TripItem, action: String, onClick: () -> Unit) {
 @Composable
 private fun TripRow(item: TripItem, done: Boolean, onToggle: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().toggleable(done, role = Role.Checkbox) { onToggle() }.padding(vertical = 12.dp),
+        Modifier.fillMaxWidth().panel(RoundedCornerShape(18.dp)).toggleable(done, role = Role.Checkbox) { onToggle() }.padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

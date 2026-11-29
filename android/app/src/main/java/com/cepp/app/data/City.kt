@@ -26,6 +26,7 @@ data class Place(
     val signal: String = "good",
     val duration: String = "",
     val credit: String = "",
+    val video: String? = null,
 )
 
 data class Activity(val id: String, val title: String, val at: String?, val time: String?, val detail: String = "")
@@ -37,6 +38,8 @@ data class LocalItem(val name: String, val text: String)
 data class LocalSection(val title: String, val items: List<LocalItem>)
 
 data class Stand(val name: String, val coords: LatLng, val phone: String?)
+
+data class Town(val name: String, val coords: LatLng)
 
 data class HelpPlace(val kind: String, val name: String, val coords: LatLng, val phone: String?, val er: Boolean)
 
@@ -61,6 +64,7 @@ data class City(
     val currency: String = "",
     val cover: String = "images/cappadocia-cover.jpg",
     val mapFile: String? = null,
+    val towns: List<Town> = emptyList(),
 )
 
 private fun bullets(section: String?) =
@@ -120,6 +124,7 @@ fun parseCity(markdown: String): City {
                 signal = item.kv["signal"] ?: "good",
                 duration = item.kv["duration"].orEmpty(),
                 credit = item.kv["credit"].orEmpty(),
+                video = item.kv["video"]?.removePrefix("/"),
             )
         },
         activities = items(sections["Things to do"]).map {
@@ -151,6 +156,10 @@ fun parseCity(markdown: String): City {
         taxiStands = bullets(sections["Taxi stands"]).mapNotNull { b ->
             val m = Regex("^(.+?):\\s*(-?[\\d.]+),\\s*(-?[\\d.]+)(?:\\s*·\\s*(.+))?$").find(b) ?: return@mapNotNull null
             Stand(m.groupValues[1], LatLng(m.groupValues[2].toDouble(), m.groupValues[3].toDouble()), m.groupValues[4].ifEmpty { null })
+        },
+        towns = bullets(sections["Towns"]).mapNotNull { b ->
+            val m = Regex("^(.+?):\\s*(-?[\\d.]+),\\s*(-?[\\d.]+)$").find(b) ?: return@mapNotNull null
+            Town(m.groupValues[1], LatLng(m.groupValues[2].toDouble(), m.groupValues[3].toDouble()))
         },
         help = bullets(sections["Help nearby"]).mapNotNull { b ->
             val m = Regex("^(hospital|clinic|police|pharmacy)\\s*\\|\\s*(.+?):\\s*(-?[\\d.]+),\\s*(-?[\\d.]+)(.*)$").find(b)
@@ -255,4 +264,22 @@ fun City.suggestion(hour: Int, here: LatLng? = null): Suggestion {
         " at ${place.name.substringBefore('(').trim()}$away"
     }.orEmpty()
     return Suggestion(label, "${pick.title}$where.")
+}
+
+/** "Göreme / Nevşehir": the closest village, only if it is close enough to help a rescuer. */
+fun City.areaName(at: LatLng): String? =
+    towns.minByOrNull { distanceKm(it.coords, at) }?.takeIf { distanceKm(it.coords, at) < 10 }?.name
+
+/**
+ * Lines of the trip's star: points ordered around their centre, each joined to the one almost opposite.
+ * Five or more make a star, three or four a closed shape, two a single line.
+ */
+fun starEdges(points: List<LatLng>): List<Pair<Int, Int>> {
+    if (points.size < 2) return emptyList()
+    val lat = points.map { it.lat }.average()
+    val lng = points.map { it.lng }.average()
+    val ring = points.indices.sortedBy { kotlin.math.atan2(points[it].lat - lat, points[it].lng - lng) }
+    if (ring.size == 2) return listOf(ring[0] to ring[1])
+    val step = (ring.size - 1) / 2
+    return ring.indices.map { ring[it] to ring[(it + step) % ring.size] }
 }

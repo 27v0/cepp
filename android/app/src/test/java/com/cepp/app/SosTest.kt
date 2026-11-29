@@ -1,7 +1,12 @@
 package com.cepp.app
 
 import com.cepp.app.data.SosFacts
+import com.cepp.app.data.LatLng
 import com.cepp.app.data.checkDescription
+import com.cepp.app.data.starEdges
+import com.cepp.app.data.pronounce
+import com.cepp.app.data.turkishHelp
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -18,5 +23,21 @@ class SosTest {
         assertFalse("bad number", checkDescription("Paşabağ’ın 400 m kuzeyindeyim.", facts))
         assertFalse("spelled number", checkDescription("Paşabağ’ın 350 m kuzeyindeyim, yol kırk metre uzakta.", facts))
         assertFalse("missing place", checkDescription("Göreme’nin 350 m kuzeyindeyim.", facts))
+    }
+
+    @Test fun helpLineAndPronunciation() {
+        assertEquals("Yardıma ihtiyacım var. Aşk Vadisi yakınındayım, 1,4 km doğusunda.", turkishHelp("Aşk Vadisi", 1.4, 90.0))
+        assertEquals("yahr-duh-mah eeh-tee-yah-juhm vahr", pronounce("Yardıma ihtiyacım var"))
+        assertEquals("beer veer-gewl durrt kee-loh-meht-reh", pronounce("1,4 km"))
+        assertEquals("ewch yewz ehl-lee meht-reh", pronounce("350 m"))
+    }
+
+    @Test fun fivePlacesMakeAStar() {
+        // a pentagon given in order: the star never joins neighbours, and every point has two lines
+        val points = (0 until 5).map { LatLng(kotlin.math.sin(it * 1.2566), kotlin.math.cos(it * 1.2566)) }
+        val edges = starEdges(points)
+        assertEquals(5, edges.size)
+        edges.forEach { (a, b) -> assert((a - b + 5) % 5 in listOf(2, 3)) }
+        points.indices.forEach { i -> assertEquals(2, edges.count { it.first == i || it.second == i }) }
     }
 }

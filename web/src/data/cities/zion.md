@@ -236,7 +236,7 @@ Stop at Canyon Overlook and Checkerboard Mesa on the way.
 
 ### Essentials
 id: essentials
-What a friend would never let you skip.
+what Cepp would never let you skip.
 - shuttle
 - narrows-walk
 - angels-climb
