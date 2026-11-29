@@ -33,11 +33,11 @@ jobs:
           export SIMCTL_CHILD_FIRAAppCheckDebugToken="$TOKEN"
           mkdir shots
           for screen in home chat talk sos; do
-            xcrun simctl launch --terminate-running-process "$id" com.cepp.app -demo $screen
+            xcrun simctl launch --terminate-running-process --stderr="$PWD/$screen.log" "$id" com.cepp.app -demo $screen
             sleep 25
             xcrun simctl io "$id" screenshot shots/$screen.png
           done
-          xcrun simctl spawn "$id" log show --last 5m --predicate 'eventMessage CONTAINS "CeppAI"' | cut -c1-600
+          grep -hE "CeppAI|AppCheck|FirebaseAI" *.log | cut -c1-600 | head -30 || true
         env:
           TOKEN: ${{ secrets.APPCHECK_DEBUG_TOKEN }}
       - uses: actions/upload-artifact@v4
