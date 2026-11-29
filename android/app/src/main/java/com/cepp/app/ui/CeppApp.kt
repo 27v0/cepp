@@ -1,6 +1,7 @@
 package com.cepp.app.ui
 
 import android.app.Activity
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -74,6 +75,8 @@ fun CeppApp(city: City) {
             isAppearanceLightStatusBars = screen != HOME
             isAppearanceLightNavigationBars = true
         }
+        // let the paper show behind 3-button navigation instead of the system's white scrim
+        if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
     }
 
     Box(Modifier.fillMaxSize().background(Paper).dotGrid()) {
@@ -113,10 +116,10 @@ private fun Modifier.dotGrid() = drawBehind {
     }
 }
 
-/** Same rule as the PWA: max(safe-area, 12px). */
+/** The PWA's max(safe-area, 12px), plus breathing room so the dock never touches 3-button navigation. */
 @Composable
 fun dockBottomPadding() =
-    maxOf(WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(), 12.dp)
+    maxOf(WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 8.dp, 12.dp)
 
 @Composable
 private fun Dock(current: String, onSelect: (String) -> Unit, modifier: Modifier) {

@@ -227,7 +227,7 @@ private fun NearestTile(city: City, onOpen: (String) -> Unit, modifier: Modifier
         Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Label("Nearest", 9.sp, Color.White.copy(alpha = 0.8f))
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                val dial = minOf(maxWidth, maxHeight) * 0.72f
+                val dial = minOf(maxWidth, maxHeight) * 0.62f
                 Box(Modifier.size(dial).background(Color.Black.copy(alpha = 0.2f), CircleShape).border(1.dp, Color.White.copy(alpha = 0.4f), CircleShape))
                 val ring = dial * 0.6f
                 listOf("N" to (0.dp to -ring), "E" to (ring to 0.dp), "S" to (0.dp to ring), "W" to (-ring to 0.dp)).forEach { (d, o) ->
