@@ -22,8 +22,6 @@ import com.cepp.app.ui.theme.Card
 import com.cepp.app.ui.theme.Ink
 import com.cepp.app.ui.theme.PanelRadius
 import com.cepp.app.ui.theme.Rule
-import java.util.Locale
-import kotlin.math.roundToInt
 import androidx.compose.foundation.Image
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -92,10 +90,4 @@ fun RoundButton(icon: Int, label: String, modifier: Modifier = Modifier, tint: C
 /** Opens the dialer with the number filled in; the traveler presses call. No permission needed. */
 fun Context.dial(number: String) {
     runCatching { startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + number.filter { it.isDigit() || it == '+' }))) }
-}
-
-fun formatKm(km: Double): String = when {
-    km < 1 -> "${(km * 1000).roundToInt()} m"
-    km < 10 -> String.format(Locale.US, "%.1f km", km)
-    else -> "${km.roundToInt()} km"
 }

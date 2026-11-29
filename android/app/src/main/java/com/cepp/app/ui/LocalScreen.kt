@@ -28,7 +28,10 @@ import androidx.compose.ui.unit.sp
 import com.cepp.app.R
 import com.cepp.app.data.City
 import com.cepp.app.data.center
+import com.cepp.app.data.LatLng
 import com.cepp.app.data.distanceKm
+import com.cepp.app.data.formatKm
+import com.cepp.app.data.nearestHelp
 import com.cepp.app.ui.theme.*
 
 private val itemIcons = listOf(
@@ -54,7 +57,8 @@ private fun Heading(eyebrow: String, title: String) {
 }
 
 @Composable
-fun LocalScreen(city: City, onSos: () -> Unit) {
+fun LocalScreen(city: City, here: LatLng?, onSos: () -> Unit) {
+    val origin = here ?: city.center
     var active by rememberSaveable { mutableIntStateOf(0) }
     Column(
         Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())
@@ -106,8 +110,7 @@ fun LocalScreen(city: City, onSos: () -> Unit) {
             }
             if ("getting around" in section.title.lowercase()) {
                 HorizontalDivider(color = Rule)
-                // TODO(step2): order by GPS position; until then, closest to the city centre
-                val stands = remember(city) { city.taxiStands.sortedBy { distanceKm(city.center, it.coords) }.take(3) }
+                val stands = remember(city, origin) { city.taxiStands.sortedBy { distanceKm(origin, it.coords) }.take(3) }
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Taxi stands", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     Label("OpenStreetMap · offline", 9.sp)
@@ -115,7 +118,7 @@ fun LocalScreen(city: City, onSos: () -> Unit) {
                         Row(Modifier.fillMaxWidth().background(Paper, RoundedCornerShape(16.dp)).padding(16.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(stand.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                Text("${formatKm(distanceKm(city.center, stand.coords))} from the centre", fontFamily = SpaceMono, fontSize = 11.sp, color = Muted)
+                                Text(formatKm(distanceKm(origin, stand.coords)) + if (here == null) " from the centre" else " away", fontFamily = SpaceMono, fontSize = 11.sp, color = Muted)
                             }
                             Label("Walk up", 8.sp)
                         }
@@ -149,16 +152,10 @@ fun LocalScreen(city: City, onSos: () -> Unit) {
         }
 
         val context = LocalContext.current
-        // One of each kind, preferring a real emergency department and a number you can call
-        val nearby = remember(city) {
-            listOf("hospital" to "Hospital", "pharmacy" to "Pharmacy", "police" to "Police / Jandarma").mapNotNull { (kind, label) ->
-                city.help.filter { it.kind == kind }.minByOrNull {
-                    distanceKm(city.center, it.coords) - (if (it.er) 3 else 0) - (if (it.phone != null) 2 else 0)
-                }?.let { label to it }
-            }
-        }
+        val nearby = listOf("hospital" to "Hospital", "pharmacy" to "Pharmacy", "police" to "Police / Jandarma")
+            .mapNotNull { (kind, label) -> city.nearestHelp(origin, kind)?.let { label to it } }
         Column(Modifier.padding(top = 12.dp).fillMaxWidth().panel()) {
-            Label("Closest to ${city.name} centre · OpenStreetMap", 9.sp, modifier = Modifier.padding(20.dp, 12.dp))
+            Label(if (here == null) "Closest to ${city.name} centre · OpenStreetMap" else "Closest to you · OpenStreetMap", 9.sp, modifier = Modifier.padding(20.dp, 12.dp))
             nearby.forEach { (label, place) ->
                 HorizontalDivider(color = Rule)
                 Column(Modifier.padding(20.dp, 14.dp)) {

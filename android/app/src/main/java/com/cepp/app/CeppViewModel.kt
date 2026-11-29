@@ -1,7 +1,15 @@
 package com.cepp.app
 
+import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Application
 import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationManager
+import android.os.Looper
+import androidx.core.content.ContextCompat
+import androidx.core.location.LocationListenerCompat
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -10,9 +18,12 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.cepp.app.ai.Origin
 import com.cepp.app.ai.askFriend
+import com.cepp.app.ai.Translation
 import com.cepp.app.ai.prepareOnDevice
+import com.cepp.app.ai.translate
 import com.cepp.app.data.City
 import com.cepp.app.data.CityList
+import com.cepp.app.data.LatLng
 import com.cepp.app.data.parseCity
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -63,6 +74,55 @@ class CeppViewModel(app: Application) : AndroidViewModel(app) {
         thinking = false
         messages.clear()
     }
+
+    // Face-to-face translation, one slot per speaker
+    var translating by mutableStateOf<Boolean?>(null)
+        private set
+    var forLocal by mutableStateOf<Translation?>(null)
+        private set
+    var forTraveler by mutableStateOf<Translation?>(null)
+        private set
+
+    fun translatePhrase(phrase: String, toLocal: Boolean, spoken: (Translation) -> Unit) {
+        if (phrase.isBlank() || translating != null) return
+        translating = toLocal
+        viewModelScope.launch {
+            val result = translate(city, phrase.trim(), toLocal)
+            if (toLocal) forLocal = result else forTraveler = result
+            translating = null
+            spoken(result)
+        }
+    }
+
+    // GPS: satellite based, works with no signal
+    var here by mutableStateOf<LatLng?>(null)
+        private set
+    var accuracy by mutableStateOf(0f)
+        private set
+    private val locations = app.getSystemService(LocationManager::class.java)
+    private val listener = LocationListenerCompat { fix: Location ->
+        // keep a precise GPS fix over a rough network one
+        if (here == null || fix.accuracy <= accuracy * 2 || fix.provider == LocationManager.GPS_PROVIDER) {
+            here = LatLng(fix.latitude, fix.longitude)
+            accuracy = fix.accuracy
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    fun startLocation() {
+        val fine = ContextCompat.checkSelfPermission(getApplication(), Manifest.permission.ACCESS_FINE_LOCATION)
+        val coarse = ContextCompat.checkSelfPermission(getApplication(), Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (fine != PackageManager.PERMISSION_GRANTED && coarse != PackageManager.PERMISSION_GRANTED) return
+        stopLocation()
+        listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+            .filter { it in locations.allProviders && (it != LocationManager.GPS_PROVIDER || fine == PackageManager.PERMISSION_GRANTED) }
+            .forEach { provider ->
+                locations.getLastKnownLocation(provider)?.let(listener::onLocationChanged)
+                locations.requestLocationUpdates(provider, 5_000L, 10f, listener, Looper.getMainLooper())
+            }
+    }
+
+    fun stopLocation() = locations.removeUpdates(listener)
 
     // Trip lists: ticks are stored on the phone
     private val prefs = app.getSharedPreferences("cepp", Context.MODE_PRIVATE)

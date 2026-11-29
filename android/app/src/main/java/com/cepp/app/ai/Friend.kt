@@ -13,6 +13,7 @@ import com.google.firebase.ai.type.GenerativeBackend
 import com.google.firebase.ai.type.PublicPreviewAPI
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONObject
 
 // Port of askHybridGuide in web/src/services/hybridAI.ts. All inference goes through Firebase AI Logic.
 
@@ -140,4 +141,39 @@ suspend fun askFriend(
         Log.w("Cepp", "AI call fell back to the city file", e)
     }
     return Answer(city.fileAnswer(question), Origin.CITY_FILE)
+}
+
+data class Translation(val text: String, val phonetic: String, val origin: Origin)
+
+/** Port of translateWithHybridAI. Falls back to the phrasebook when no model answers. */
+@OptIn(PublicPreviewAPI::class)
+suspend fun translate(city: City, phrase: String, toLocal: Boolean): Translation {
+    val prompt = listOf(
+        "Translate the traveler's phrase into natural, polite ${if (toLocal) city.localLanguage else "English"}.",
+        "Return ONLY valid JSON with keys: \"translated\", \"phonetic\", \"tip\".",
+        "Phrase: \"$phrase\"",
+    ).joinToString("\n")
+    try {
+        val response = withTimeoutOrNull(15_000L) { model(deepPlan = false).generateContent(prompt) }
+        val raw = response?.text?.trim()
+        if (!raw.isNullOrEmpty()) {
+            val origin = if (response.inferenceSource == InferenceSource.ON_DEVICE) Origin.ON_DEVICE else Origin.CLOUD
+            val json = runCatching { JSONObject(raw.substring(raw.indexOf('{'), raw.lastIndexOf('}') + 1)) }.getOrNull()
+            return Translation(
+                json?.optString("translated")?.ifBlank { null } ?: raw,
+                json?.optString("phonetic").orEmpty(),
+                origin,
+            )
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w("Cepp", "Translation fell back to the phrasebook", e)
+    }
+    val match = city.phrases.find { it.english.contains(phrase, true) || it.local.contains(phrase, true) }
+    return Translation(
+        match?.let { if (toLocal) it.local else it.english } ?: "No AI right now. Try the phrasebook below.",
+        match?.phonetic.orEmpty(),
+        Origin.CITY_FILE,
+    )
 }

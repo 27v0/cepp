@@ -25,18 +25,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cepp.app.R
 import com.cepp.app.data.City
+import com.cepp.app.data.LatLng
+import com.cepp.app.data.bearingDeg
+import com.cepp.app.data.compassShort
+import com.cepp.app.data.distanceKm
+import com.cepp.app.data.formatKm
 import com.cepp.app.data.Place
 import com.cepp.app.ui.theme.*
 
 /** Reels-style feed: one place per screen, swipe up for the next. Bundled photos, so it works offline. */
 @Composable
-fun DiscoverScreen(city: City, onClose: () -> Unit, onMap: () -> Unit, onAsk: (String) -> Unit) {
+fun DiscoverScreen(city: City, here: LatLng?, onClose: () -> Unit, onMap: () -> Unit, onAsk: (String) -> Unit) {
     val places = city.places.filter { it.image != null }
     val pager = rememberPagerState { places.size + 1 }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         VerticalPager(pager) { page ->
             if (page < places.size) {
-                Reel(places[page], page, places.size, onMap) {
+                Reel(places[page], here, page, places.size, onMap) {
                     onAsk("Tell me the story of ${places[page].name} (${places[page].localName}) and what I should watch out for on-site.")
                 }
             } else {
@@ -76,7 +81,7 @@ private fun Pill(text: String, background: Color, content: Color, modifier: Modi
 }
 
 @Composable
-private fun Reel(place: Place, index: Int, total: Int, onMap: () -> Unit, onAsk: () -> Unit) {
+private fun Reel(place: Place, here: LatLng?, index: Int, total: Int, onMap: () -> Unit, onAsk: () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         AssetImage(place.image!!, Modifier.fillMaxSize())
         Box(
@@ -85,7 +90,8 @@ private fun Reel(place: Place, index: Int, total: Int, onMap: () -> Unit, onAsk:
             ),
         )
         Column(Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(20.dp)) {
-            Label("${place.category} · ${place.duration}", 9.sp, Color.White.copy(alpha = 0.7f))
+            val away = here?.let { " · ${formatKm(distanceKm(it, place.coords))} ${compassShort(bearingDeg(it, place.coords))}" }.orEmpty()
+            Label("${place.category} · ${place.duration}$away", 9.sp, Color.White.copy(alpha = 0.7f))
             Text(place.name, color = Color.White, fontSize = 30.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
             Text(place.localName, color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
             Text(place.summary, color = Color.White.copy(alpha = 0.9f), fontSize = 15.sp, lineHeight = 20.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 12.dp))

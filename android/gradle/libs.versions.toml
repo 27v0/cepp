@@ -5,6 +5,7 @@ composeBom = "2026.11.01"
 activity = "1.13.0"
 navigation = "2.10.2"
 junit = "4.13.2"
+fragment = "1.9.1"
 firebaseBom = "35.2.0"
 firebaseAiOndevice = "16.0.0-beta08"
 googleServices = "4.6.0"
@@ -22,6 +23,7 @@ firebase-ai-ondevice = { module = "com.google.firebase:firebase-ai-ondevice", ve
 firebase-appcheck-debug = { module = "com.google.firebase:firebase-appcheck-debug" }
 firebase-appcheck-playintegrity = { module = "com.google.firebase:firebase-appcheck-playintegrity" }
 lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
+fragment = { module = "androidx.fragment:fragment", version.ref = "fragment" }
 junit = { module = "junit:junit", version.ref = "junit" }
 
 [plugins]

@@ -1,6 +1,8 @@
 package com.cepp.app.data
 
+import java.util.Locale
 import kotlin.math.asin
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.sin
@@ -167,6 +169,29 @@ fun distanceKm(a: LatLng, b: LatLng): Double {
 val City.center: LatLng
     get() = LatLng(places.map { it.coords.lat }.average(), places.map { it.coords.lng }.average())
 
+fun bearingDeg(from: LatLng, to: LatLng): Double {
+    val dLng = Math.toRadians(to.lng - from.lng)
+    val y = sin(dLng) * cos(Math.toRadians(to.lat))
+    val x = cos(Math.toRadians(from.lat)) * sin(Math.toRadians(to.lat)) -
+        sin(Math.toRadians(from.lat)) * cos(Math.toRadians(to.lat)) * cos(dLng)
+    return (Math.toDegrees(atan2(y, x)) + 360) % 360
+}
+
+private fun octant(deg: Double) = Math.round(deg / 45).toInt() % 8
+fun compassShort(deg: Double) = listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")[octant(deg)]
+fun compassWord(deg: Double) = listOf("north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west")[octant(deg)]
+fun turkishDirection(deg: Double) = listOf("kuzeyi", "kuzeydoğusu", "doğusu", "güneydoğusu", "güneyi", "güneybatısı", "batısı", "kuzeybatısı")[octant(deg)]
+
+fun formatKm(km: Double): String = when {
+    km < 1 -> "${Math.round(km * 1000)} m"
+    km < 10 -> String.format(Locale.US, "%.1f km", km)
+    else -> "${Math.round(km)} km"
+}
+
+/** A real emergency department beats a slightly closer clinic; a number you can call beats 2 km. */
+fun City.nearestHelp(origin: LatLng, kind: String): HelpPlace? = help.filter { it.kind == kind }
+    .minByOrNull { distanceKm(origin, it.coords) - (if (it.er) 3 else 0) - (if (it.phone != null) 2 else 0) }
+
 /** Greedy nearest-neighbour ordering, same as the PWA. */
 fun orderStops(start: LatLng, stops: List<Place>): List<Place> {
     val left = stops.toMutableList()
@@ -208,7 +233,7 @@ fun City.tripItems(list: CityList): List<TripItem> = list.ids.mapNotNull { id ->
 data class Suggestion(val label: String, val text: String)
 
 /** Time-of-day pick from the city file only: no distance (no GPS yet), no AI. */
-fun City.suggestion(hour: Int): Suggestion {
+fun City.suggestion(hour: Int, here: LatLng? = null): Suggestion {
     val (slot, label) = when {
         hour < 7 -> "sunrise" to "Early start"
         hour < 12 -> "morning" to "Good morning"
@@ -217,6 +242,9 @@ fun City.suggestion(hour: Int): Suggestion {
         else -> "evening" to "Tonight"
     }
     val pick = activities.firstOrNull { it.time == slot } ?: activities.first()
-    val where = places.find { it.id == pick.at }?.let { " at ${it.name.substringBefore('(').trim()}" }.orEmpty()
+    val where = places.find { it.id == pick.at }?.let { place ->
+        val away = here?.let { ", ${formatKm(distanceKm(it, place.coords))} away" }.orEmpty()
+        " at ${place.name.substringBefore('(').trim()}$away"
+    }.orEmpty()
     return Suggestion(label, "${pick.title}$where.")
 }

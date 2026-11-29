@@ -10,7 +10,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import android.content.ClipData
+import android.content.ClipboardManager
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -23,12 +25,47 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cepp.app.R
 import com.cepp.app.data.City
+import com.cepp.app.data.LatLng
+import com.cepp.app.data.bearingDeg
+import com.cepp.app.data.compassWord
+import com.cepp.app.data.distanceKm
+import com.cepp.app.data.formatKm
+import com.cepp.app.data.turkishDirection
 import com.cepp.app.ui.theme.*
+import java.util.Locale
 
 /** Works offline. Numbers come from the hand-checked city file, never from the AI. */
 @Composable
-fun SosScreen(city: City, onClose: () -> Unit) {
+fun SosScreen(city: City, here: LatLng?, accuracy: Float, onClose: () -> Unit) {
     val context = LocalContext.current
+    val speak = rememberSpeaker()
+    var copied by remember { mutableStateOf(false) }
+    // Nearest landmark, and the direction FROM it TO the traveler: that's how a rescuer reads it.
+    // Template sentences only, never AI.
+    val landmark = here?.let { h -> city.places.minBy { distanceKm(h, it.coords) } }
+    val english: String?
+    val local: String?
+    if (here != null && landmark != null) {
+        val km = distanceKm(landmark.coords, here)
+        val deg = bearingDeg(landmark.coords, here)
+        english = "I need help. I am about ${formatKm(km)} ${compassWord(deg)} of ${landmark.name}."
+        local = if (city.localLanguage == "Turkish") {
+            "Acil durum. Bulunduğum yer: ${landmark.localName}, yaklaşık ${formatKm(km).replace('.', ',')} ${turkishDirection(deg)}."
+        } else {
+            null
+        }
+    } else {
+        english = null
+        local = null
+    }
+    val coords = here?.let { String.format(Locale.US, "%.5f, %.5f", it.lat, it.lng) }
+    val message = listOfNotNull(
+        "SOS — I need help.",
+        english,
+        coords?.let { "GPS: $it" },
+        coords?.let { "https://maps.google.com/?q=${it.replace(" ", "")}" },
+        local,
+    ).joinToString("\n")
     val number = Regex("\\d{3,}").find(city.emergency)?.value ?: "112"
     Column(
         Modifier.fillMaxSize().background(Red).systemBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),
@@ -53,19 +90,36 @@ fun SosScreen(city: City, onClose: () -> Unit) {
         }
         Text(city.emergency, color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
 
-        // TODO(step2): GPS position, nearest hospital and the spoken location sentence
         Column(Modifier.padding(top = 20.dp).fillMaxWidth().border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(22.dp)).padding(20.dp)) {
-            Label("Your position", 10.sp, Color.White.copy(alpha = 0.75f))
-            Text("GPS is not connected yet. Describe the last place you passed.", color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
+            Label("Your position · GPS (no signal needed)", 10.sp, Color.White.copy(alpha = 0.75f))
+            if (coords != null) {
+                Text(coords.replace(", ", "\n"), fontFamily = Doto, fontWeight = FontWeight.Black, fontSize = 24.sp, lineHeight = 30.sp, color = Color.White, modifier = Modifier.padding(top = 8.dp))
+                Text("±${accuracy.toInt()} m", fontFamily = SpaceMono, fontSize = 12.sp, color = Color.White.copy(alpha = 0.8f))
+            } else {
+                Text("Waiting for a location fix. Check that location is on, or describe the last place you passed.", color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
+            }
+        }
+
+        listOfNotNull(english?.let { it to Locale.US }, local?.let { it to Locale.forLanguageTag("tr-TR") }).forEach { (line, locale) ->
+            Row(
+                Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.1f))
+                    .clickable(onClickLabel = "Read aloud") { speak(line, locale) }.padding(18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("“$line”", Modifier.weight(1f), color = Color.White, fontSize = 18.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold)
+                Icon(painterResource(R.drawable.ic_volume_2), null, Modifier.padding(start = 12.dp).size(22.dp), tint = Color.White)
+            }
         }
 
         Column(Modifier.padding(top = 16.dp).fillMaxWidth().background(Color.White.copy(alpha = 0.1f), RoundedCornerShape(22.dp)).padding(20.dp)) {
-            Label("Hospitals with emergency department", 10.sp, Color.White.copy(alpha = 0.75f))
-            city.help.filter { it.kind == "hospital" && it.er && it.phone != null }.forEach { hospital ->
+            Label(if (here == null) "Hospitals with emergency department" else "Nearest hospitals with emergency department", 10.sp, Color.White.copy(alpha = 0.75f))
+            city.help.filter { it.kind == "hospital" && it.er && it.phone != null }
+                .sortedBy { here?.let { h -> distanceKm(h, it.coords) } ?: 0.0 }
+                .forEach { hospital ->
                 Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(hospital.name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                        Text(hospital.phone!!, color = Color.White.copy(alpha = 0.8f), fontFamily = SpaceMono, fontSize = 11.sp)
+                        Text(listOfNotNull(here?.let { formatKm(distanceKm(it, hospital.coords)) }, hospital.phone).joinToString(" · "), color = Color.White.copy(alpha = 0.8f), fontFamily = SpaceMono, fontSize = 11.sp)
                     }
                     Box(
                         Modifier.height(40.dp).clip(CircleShape).background(Color.White)
@@ -89,6 +143,19 @@ fun SosScreen(city: City, onClose: () -> Unit) {
                     Text(step, color = Color.White.copy(alpha = 0.9f), fontSize = 14.sp)
                 }
             }
+        }
+
+        Row(
+            Modifier.padding(top = 20.dp).fillMaxWidth().height(52.dp).clip(CircleShape).border(1.dp, Color.White, CircleShape)
+                .clickable(role = Role.Button) {
+                    context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("SOS", message))
+                    copied = true
+                },
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(if (copied) R.drawable.ic_check else R.drawable.ic_copy), null, Modifier.size(16.dp), tint = Color.White)
+            Text(if (copied) "Copied. Paste into SMS" else "Copy SOS text message", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
         }
     }
 }

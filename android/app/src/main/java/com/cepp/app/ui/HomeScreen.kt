@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -83,8 +84,8 @@ fun HomeScreen(vm: CeppViewModel, onOpen: (String) -> Unit, onAsk: (String) -> U
             Hero(city, onOpen, Modifier.fillMaxWidth().height(tall + 20.dp))
             Column(Modifier.offset(y = -Gap).padding(horizontal = Gutter), verticalArrangement = Arrangement.spacedBy(Gap)) {
                 Row(Modifier.height(tall), horizontalArrangement = Arrangement.spacedBy(Gap)) {
-                    FriendTile(city, onAsk, Modifier.width(half).fillMaxHeight())
-                    NearestTile(city, onAsk, Modifier.width(half).fillMaxHeight())
+                    FriendTile(city, vm.here, onAsk, Modifier.width(half).fillMaxHeight())
+                    NearestTile(city, vm.here, onAsk, Modifier.width(half).fillMaxHeight())
                 }
                 RoutesTile(city, onOpen, Modifier.fillMaxWidth().height(row))
                 Row(Modifier.height(row), horizontalArrangement = Arrangement.spacedBy(Gap), verticalAlignment = Alignment.CenterVertically) {
@@ -185,9 +186,9 @@ private fun DotWave(modifier: Modifier) {
 }
 
 @Composable
-private fun FriendTile(city: City, onAsk: (String) -> Unit, modifier: Modifier) {
+private fun FriendTile(city: City, here: LatLng?, onAsk: (String) -> Unit, modifier: Modifier) {
     // TODO(step2): AI suggestion through Firebase AI Logic; this is the time-of-day pick from the city file
-    val suggestion = remember(city) { city.suggestion(LocalTime.now().hour) }
+    val suggestion = remember(city, here) { city.suggestion(LocalTime.now().hour, here) }
     Column(
         modifier.panel().clickable { onAsk("${suggestion.text} Tell me more: how do I get there and what should I know?") }.padding(16.dp),
         verticalArrangement = Arrangement.SpaceBetween,
@@ -213,9 +214,10 @@ private fun FriendTile(city: City, onAsk: (String) -> Unit, modifier: Modifier) 
 }
 
 @Composable
-private fun NearestTile(city: City, onAsk: (String) -> Unit, modifier: Modifier) {
-    // TODO(step2): GPS + compass. Until then no distance and no direction; the photo is the place closest to the city centre.
-    val place = remember(city) { city.places.minBy { distanceKm(city.center, it.coords) } }
+private fun NearestTile(city: City, here: LatLng?, onAsk: (String) -> Unit, modifier: Modifier) {
+    // No fix yet: no distance and no direction, and the photo is the place closest to the city centre
+    val place = remember(city, here) { city.places.minBy { distanceKm(here ?: city.center, it.coords) } }
+    val bearing = here?.let { bearingDeg(it, place.coords) }
     Box(modifier.clip(RoundedCornerShape(PanelRadius)).background(Ink).clickable { onAsk("Tell me the story of ${place.name} (${place.localName}) and what I should watch out for on-site.") }) {
         place.image?.let { AssetImage(it, Modifier.fillMaxSize()) }
         Box(
@@ -232,10 +234,18 @@ private fun NearestTile(city: City, onAsk: (String) -> Unit, modifier: Modifier)
                 listOf("N" to (0.dp to -ring), "E" to (ring to 0.dp), "S" to (0.dp to ring), "W" to (-ring to 0.dp)).forEach { (d, o) ->
                     Label(d, 8.sp, Color.White.copy(alpha = 0.75f), Modifier.offset(o.first, o.second))
                 }
-                Icon(painterResource(R.drawable.ic_arrow_up), "No heading yet", Modifier.size(dial * 0.55f), tint = Color.White.copy(alpha = 0.3f))
+                Icon(
+                    painterResource(R.drawable.ic_arrow_up),
+                    bearing?.let { "Direction: ${compassWord(it)}" } ?: "No location yet",
+                    Modifier.size(dial * 0.55f).rotate(bearing?.toFloat() ?: 0f),
+                    tint = if (bearing == null) Color.White.copy(alpha = 0.3f) else Red,
+                )
             }
             Column {
-                Text("-- km", fontFamily = Doto, fontWeight = FontWeight.Black, fontSize = 22.sp, color = OnInk)
+                Text(
+                    if (here == null) "-- km" else "${formatKm(distanceKm(here, place.coords))} ${compassShort(bearing!!)}",
+                    fontFamily = Doto, fontWeight = FontWeight.Black, fontSize = 20.sp, color = OnInk, maxLines = 1,
+                )
                 Text(place.name, color = OnInk, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }

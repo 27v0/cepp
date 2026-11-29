@@ -1,6 +1,17 @@
 package com.cepp.app.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.speech.RecognizerIntent
+import android.speech.tts.TextToSpeech
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,21 +35,35 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.cepp.app.CeppViewModel
 import com.cepp.app.R
-import com.cepp.app.data.City
+import com.cepp.app.ai.Translation
 import com.cepp.app.ui.theme.*
+import java.util.Locale
 
-/** Face-to-face conversation (UI only for now), phrasebook below the fold. */
+/** Face-to-face conversation, phrasebook below the fold. */
 @Composable
-fun TalkScreen(city: City) {
+fun TalkScreen(vm: CeppViewModel) {
+    val city = vm.city
     var flipped by rememberSaveable { mutableStateOf(true) }
+    val speak = rememberSpeaker()
+    val localLocale = localeFor(city.localLanguage)
+    // What the traveler says is shown and read to the local, and the other way round
+    val submit = { text: String, fromTraveler: Boolean ->
+        vm.translatePhrase(text, toLocal = fromTraveler) { speak(it.text, if (fromTraveler) localLocale else Locale.US) }
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val stage = maxHeight - 90.dp - dockBottomPadding()
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             Column(Modifier.height(stage)) {
                 Half(
                     city.localLanguage,
+                    localLocale,
                     if (city.localLanguage == "Turkish") "Merhaba! Konuşmak için mikrofona dokunun." else "Tap the mic and say something.",
+                    vm.forLocal,
+                    loading = vm.translating == true,
+                    onReplay = { speak(it, localLocale) },
+                    onSubmit = { submit(it, false) },
                     Modifier.weight(1f).background(Card).statusBarsPadding().rotate(if (flipped) 180f else 0f),
                 )
                 Row(
@@ -46,7 +71,8 @@ fun TalkScreen(city: City) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Translation: next step", color = Color.White.copy(alpha = 0.6f), fontFamily = SpaceMono, fontSize = 10.sp)
+                    val last = vm.forTraveler ?: vm.forLocal
+                    Text(last?.origin?.label ?: "Ready", color = Color.White.copy(alpha = 0.6f), fontFamily = SpaceMono, fontSize = 10.sp)
                     Row(
                         Modifier.height(36.dp).clip(CircleShape).border(1.dp, Color.White.copy(alpha = 0.3f), CircleShape)
                             .toggleable(flipped, role = Role.Switch) { flipped = it }.padding(horizontal = 12.dp),
@@ -57,14 +83,23 @@ fun TalkScreen(city: City) {
                         Label(if (flipped) "Facing them" else "Flip 180°", 9.sp, Color.White)
                     }
                 }
-                Half("English", "Tap the mic and say something.", Modifier.weight(1f))
+                Half(
+                    "English",
+                    Locale.US,
+                    "Tap the mic and say something.",
+                    vm.forTraveler,
+                    loading = vm.translating == false,
+                    onReplay = { speak(it, Locale.US) },
+                    onSubmit = { submit(it, true) },
+                    Modifier.weight(1f),
+                )
             }
 
             Column(Modifier.padding(horizontal = 16.dp).padding(top = 32.dp, bottom = 100.dp + dockBottomPadding())) {
                 Label("Works with zero signal", 10.sp)
                 Text("Phrasebook", fontSize = 28.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
                 city.phrases.forEach { phrase ->
-                    Column(Modifier.padding(bottom = 10.dp).fillMaxWidth().panel().padding(18.dp)) {
+                    Column(Modifier.padding(bottom = 10.dp).fillMaxWidth().panel().clickable(onClickLabel = "Read aloud") { speak(phrase.local, localLocale) }.padding(18.dp)) {
                         Label(phrase.category, 8.sp, Red)
                         Text(phrase.english, fontSize = 13.sp, color = Muted, modifier = Modifier.padding(top = 6.dp))
                         Text(phrase.local, fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 2.dp))
@@ -76,22 +111,88 @@ fun TalkScreen(city: City) {
     }
 }
 
+private fun localeFor(language: String): Locale = Locale.forLanguageTag(
+    mapOf("Turkish" to "tr-TR", "Arabic" to "ar-JO", "English" to "en-US")[language] ?: "en-US",
+)
+
+/** The phone's own voice; silently does nothing if it has none for that language. */
 @Composable
-private fun Half(language: String, hint: String, modifier: Modifier) {
+fun rememberSpeaker(): (String, Locale) -> Unit {
     val context = LocalContext.current
-    // TODO(step2): speech recognition and translation through Firebase AI Logic
-    val soon = { Toast.makeText(context, "Voice translation comes next", Toast.LENGTH_SHORT).show() }
+    val tts = remember { TextToSpeech(context.applicationContext) {} }
+    DisposableEffect(tts) { onDispose { tts.shutdown() } }
+    return { text, locale ->
+        tts.language = locale
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "cepp")
+    }
+}
+
+/** One speaker's side: they talk or type here, and read the other one's translation here. */
+@Composable
+private fun Half(
+    language: String,
+    locale: Locale,
+    hint: String,
+    heard: Translation?,
+    loading: Boolean,
+    onReplay: (String) -> Unit,
+    onSubmit: (String) -> Unit,
+    modifier: Modifier,
+) {
+    val context = LocalContext.current
+    var typed by rememberSaveable { mutableStateOf("") }
+    val listen = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let {
+            typed = it
+            onSubmit(it)
+        }
+    }
     Column(modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.SpaceBetween) {
         Label(language, 10.sp)
-        Text(hint, fontFamily = InstrumentSerif, fontSize = 26.sp, lineHeight = 30.sp, color = Muted)
+        Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), Alignment.CenterStart) {
+            when {
+                loading -> Text("Translating…", color = Muted, fontSize = 14.sp)
+                heard != null -> Column(Modifier.clickable(onClickLabel = "Read aloud") { onReplay(heard.text) }) {
+                    Text(heard.text, fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold)
+                    if (heard.phonetic.isNotEmpty()) {
+                        Text("[${heard.phonetic}]", fontFamily = SpaceMono, fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 4.dp))
+                    }
+                }
+                else -> Text(hint, fontFamily = InstrumentSerif, fontSize = 26.sp, lineHeight = 30.sp, color = Muted)
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.size(56.dp).clip(CircleShape).background(Ink).clickable(role = Role.Button) { soon() }, Alignment.Center) {
+            Box(
+                Modifier.size(56.dp).clip(CircleShape).background(Ink).clickable(role = Role.Button) {
+                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE, locale.toLanguageTag())
+                    try {
+                        listen.launch(intent)
+                    } catch (e: ActivityNotFoundException) {
+                        Toast.makeText(context, "This phone has no speech recognition. Type instead.", Toast.LENGTH_SHORT).show()
+                    }
+                },
+                Alignment.Center,
+            ) {
                 Icon(painterResource(R.drawable.ic_mic), "Speak $language", Modifier.size(20.dp), tint = Color.White)
             }
-            Box(Modifier.weight(1f).height(48.dp).clip(CircleShape).background(Paper).clickable { soon() }.padding(horizontal = 16.dp), Alignment.CenterStart) {
-                Text("or type in $language", color = Muted, fontSize = 14.sp)
-            }
-            RoundButton(R.drawable.ic_send, "Translate", border = Ink) { soon() }
+            BasicTextField(
+                value = typed,
+                onValueChange = { typed = it },
+                singleLine = true,
+                textStyle = LocalTextStyle.current.copy(fontSize = 14.sp, color = Ink),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { onSubmit(typed) }),
+                modifier = Modifier.weight(1f),
+                decorationBox = { field ->
+                    Box(Modifier.height(48.dp).background(Paper, CircleShape).padding(horizontal = 16.dp), Alignment.CenterStart) {
+                        if (typed.isEmpty()) Text("or type in $language", color = Muted, fontSize = 14.sp)
+                        field()
+                    }
+                },
+            )
+            RoundButton(R.drawable.ic_send, "Translate", border = Ink) { onSubmit(typed) }
         }
     }
 }
