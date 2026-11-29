@@ -30,6 +30,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.launch
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -53,8 +55,11 @@ fun TalkScreen(vm: CeppViewModel) {
         vm.translatePhrase(text, toLocal = fromTraveler) { speak(it.text, if (fromTraveler) localLocale else Locale.US) }
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val stage = maxHeight - 90.dp - dockBottomPadding()
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        val stage = maxHeight
+        val scroll = rememberScrollState()
+        val scope = rememberCoroutineScope()
+        val phrasesAt = with(LocalDensity.current) { stage.roundToPx() }
+        Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
             Column(Modifier.height(stage)) {
                 Half(
                     city.localLanguage,
@@ -72,7 +77,10 @@ fun TalkScreen(vm: CeppViewModel) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val last = vm.forTraveler ?: vm.forLocal
-                    Text(last?.origin?.label ?: "Ready", color = Color.White.copy(alpha = 0.6f), fontFamily = SpaceMono, fontSize = 10.sp)
+                    Column(Modifier.clickable(onClickLabel = "Show phrasebook", role = Role.Button) { scope.launch { scroll.animateScrollTo(phrasesAt) } }.padding(vertical = 6.dp)) {
+                        Label("Phrasebook ↓", 10.sp, Color.White)
+                        last?.let { Text(it.origin.label, color = Color.White.copy(alpha = 0.6f), fontFamily = SpaceMono, fontSize = 9.sp) }
+                    }
                     Row(
                         Modifier.height(36.dp).clip(CircleShape).border(1.dp, Color.White.copy(alpha = 0.3f), CircleShape)
                             .toggleable(flipped, role = Role.Switch) { flipped = it }.padding(horizontal = 12.dp),
@@ -80,7 +88,7 @@ fun TalkScreen(vm: CeppViewModel) {
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Icon(painterResource(R.drawable.ic_refresh_ccw), null, Modifier.size(14.dp), tint = Color.White)
-                        Label(if (flipped) "Facing them" else "Flip 180°", 9.sp, Color.White)
+                        Label(if (flipped) "Top faces them" else "Top faces you", 9.sp, Color.White)
                     }
                 }
                 Half(
@@ -91,11 +99,11 @@ fun TalkScreen(vm: CeppViewModel) {
                     loading = vm.translating == false,
                     onReplay = { speak(it, Locale.US) },
                     onSubmit = { submit(it, true) },
-                    Modifier.weight(1f),
+                    Modifier.weight(1f).padding(bottom = dockBottomPadding() + 60.dp), // clear of the dock
                 )
             }
 
-            Column(Modifier.padding(horizontal = 16.dp).padding(top = 32.dp, bottom = 100.dp + dockBottomPadding())) {
+            Column(Modifier.padding(horizontal = 16.dp).padding(top = 48.dp, bottom = 100.dp + dockBottomPadding())) {
                 Label("Works with zero signal", 10.sp)
                 Text("Phrasebook", fontSize = 28.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
                 city.phrases.forEach { phrase ->

@@ -3,6 +3,7 @@ package com.cepp.app
 import com.cepp.app.data.SosFacts
 import com.cepp.app.data.LatLng
 import com.cepp.app.data.checkDescription
+import com.cepp.app.data.genitive
 import com.cepp.app.data.starEdges
 import com.cepp.app.data.pronounce
 import com.cepp.app.data.turkishHelp
@@ -23,6 +24,14 @@ class SosTest {
         assertFalse("bad number", checkDescription("Paşabağ’ın 400 m kuzeyindeyim.", facts))
         assertFalse("spelled number", checkDescription("Paşabağ’ın 350 m kuzeyindeyim, yol kırk metre uzakta.", facts))
         assertFalse("missing place", checkDescription("Göreme’nin 350 m kuzeyindeyim.", facts))
+    }
+
+    @Test fun genitiveEndings() {
+        assertEquals("Uçhisar Kalesi’nin", genitive("Uçhisar Kalesi"))
+        assertEquals("Mustafapaşa’nın", genitive("Mustafapaşa"))
+        assertEquals("Avanos’un", genitive("Avanos"))
+        assertEquals("Ürgüp’ün", genitive("Ürgüp"))
+        assertEquals("kah-leh-see-neen", pronounce("Kalesi’nin"))
     }
 
     @Test fun helpLineAndPronunciation() {

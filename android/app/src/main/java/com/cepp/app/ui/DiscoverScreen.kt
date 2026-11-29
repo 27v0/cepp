@@ -137,7 +137,7 @@ private fun Reel(place: Place, here: LatLng?, active: Boolean, last: Boolean, on
             Text(place.name, color = Color.White, fontSize = 30.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
             Text(place.localName, color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
             Text(place.summary, color = Color.White.copy(alpha = 0.9f), fontSize = 15.sp, lineHeight = 20.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 12.dp))
-            Text(place.tip, color = Color.White.copy(alpha = 0.65f), fontSize = 13.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+            Text(place.tip, color = Color.White.copy(alpha = 0.65f), fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 8.dp))
             Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Pill("Take me there", Color.White, Ink, Modifier.weight(1f), onMap)
                 Pill("Ask Cepp", Color.White.copy(alpha = 0.1f), Color.White, Modifier.weight(1f), onAsk)

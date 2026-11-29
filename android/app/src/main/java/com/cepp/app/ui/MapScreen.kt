@@ -2,6 +2,9 @@ package com.cepp.app.ui
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Shader
+import android.graphics.Paint
+import android.graphics.BitmapShader
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.net.Uri
@@ -129,6 +132,8 @@ internal fun logoTile(context: Context): Bitmap {
     bitmap.density = context.resources.displayMetrics.densityDpi
     val canvas = Canvas(bitmap)
     canvas.drawColor(Paper.toArgb())
+    val grain = BitmapShader(paperGrain(), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+    canvas.drawPaint(Paint().apply { shader = grain })
     val logo = context.getDrawable(R.drawable.ic_cepp)!!.mutate()
     logo.setTint(Ink.toArgb())
     logo.alpha = 15
@@ -215,7 +220,7 @@ fun MapScreen(vm: CeppViewModel, onAsk: (String) -> Unit) {
     }
     val road = remember(route) { route?.stops?.takeIf { it.size > 1 }?.let { roadPath(vm.legs, it) } }
 
-    var selectedId by remember { mutableStateOf(city.places.first().id) }
+    var selectedId by remember { mutableStateOf(city.places.minBy { distanceKm(city.center, it.coords) }.id) }
     var listOpen by remember { mutableStateOf(false) }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
@@ -257,7 +262,7 @@ fun MapScreen(vm: CeppViewModel, onAsk: (String) -> Unit) {
             m.uiSettings.setCompassMargins(0, compassTop, with(density) { 16.dp.roundToPx() }, 0)
             m.addOnCameraMoveListener {
                 frame++
-                near = m.cameraPosition.zoom >= 11.3
+                near = m.cameraPosition.zoom >= 12.0
             }
             val area = loadArea(context, file)
             // the camera can't wander off into the grey
@@ -276,7 +281,7 @@ fun MapScreen(vm: CeppViewModel, onAsk: (String) -> Unit) {
         fun px(dp: Int) = with(density) { dp.dp.roundToPx() }
         m.moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, px(50), px(top), px(50), px(bottom)))
         frame++
-        near = m.cameraPosition.zoom >= 11.3
+        near = m.cameraPosition.zoom >= 12.0
     }
 
     fun flyTo(place: Place) {
@@ -309,7 +314,9 @@ fun MapScreen(vm: CeppViewModel, onAsk: (String) -> Unit) {
             frame++
             near = true
         } else {
-            fit(m, city.places.map { it.coords }, 110, 230)
+            // open on the cluster around town; far valleys are a pan or a list tap away
+            val around = city.places.filter { distanceKm(city.center, it.coords) < 15 }.ifEmpty { city.places }
+            fit(m, around.map { it.coords }, 110, 230)
         }
     }
 
@@ -392,9 +399,9 @@ private fun AskBar(city: String, asking: Boolean, onAsk: (String) -> Unit) {
     var text by remember { mutableStateOf("") }
     val focus = LocalFocusManager.current
     val send = {
-        if (text.isNotBlank() && !asking) {
+        if (!asking) {
             focus.clearFocus()
-            onAsk(text.trim())
+            onAsk(text.trim().ifEmpty { "quiet sunset" }) // empty box: run the example it shows
         }
     }
     Row(
@@ -416,7 +423,7 @@ private fun AskBar(city: String, asking: Boolean, onAsk: (String) -> Unit) {
             },
         )
         Box(
-            Modifier.size(36.dp).alpha(if (text.isNotBlank() && !asking) 1f else 0.3f).clip(CircleShape).background(Ink)
+            Modifier.size(36.dp).alpha(if (asking) 0.3f else 1f).clip(CircleShape).background(Ink)
                 .clickable(role = Role.Button, onClick = send),
             Alignment.Center,
         ) {

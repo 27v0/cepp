@@ -53,6 +53,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -256,7 +260,9 @@ private fun NavHostController.open(name: String) {
 @Composable
 private fun Modifier.logoPattern(): Modifier {
     val logo = painterResource(R.drawable.ic_cepp)
+    val grain = remember { ShaderBrush(ImageShader(paperGrain().asImageBitmap(), TileMode.Repeated, TileMode.Repeated)) }
     return drawBehind {
+        drawRect(grain)
         val mark = Size(32.dp.toPx(), 36.8.dp.toPx())
         val dx = 80.dp.toPx()
         val dy = 60.dp.toPx()

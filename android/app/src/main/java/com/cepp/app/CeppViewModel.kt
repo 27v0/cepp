@@ -6,7 +6,6 @@ import com.cepp.app.ai.pickPlaces
 import android.util.Log
 import com.cepp.app.ai.describeLocation
 import com.cepp.app.ai.suggestNow
-import com.cepp.app.ai.cityBriefing
 import com.cepp.app.data.*
 import kotlinx.coroutines.CancellationException
 import java.time.LocalTime
@@ -258,7 +257,7 @@ class CeppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun describeSos() {
         val at = here ?: return
-        val facts = sosFacts(city, at, accuracy, legs)
+        val facts = sosFacts(city, at, accuracy)
         sosJob?.cancel()
         sosLine = null
         sosWriting = true
@@ -273,15 +272,6 @@ class CeppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var rates by mutableStateOf<Saved?>(null)
         private set
-    var news by mutableStateOf<Saved?>(null)
-        private set
-    var week by mutableStateOf<Saved?>(null)
-        private set
-    var briefing by mutableStateOf<Boolean?>(null)
-        private set
-    var briefingFailed by mutableStateOf(false)
-        private set
-
     private fun saved(name: String) = prefs.getString(name, null)?.let { Saved(it, prefs.getLong("${name}_at", 0L)) }
     private fun save(name: String, body: String): Saved {
         val now = System.currentTimeMillis()
@@ -293,9 +283,6 @@ class CeppViewModel(app: Application) : AndroidViewModel(app) {
         val c = city
         forecast = saved("wx_${c.id}")
         rates = saved("fx")
-        news = saved("news_${c.id}")
-        week = saved("week_${c.id}")
-        briefingFailed = false
         viewModelScope.launch {
             download(forecastUrl(c.center))?.let { body ->
                 if (parseForecast(body) != null) save("wx_${c.id}", body).also { if (city.id == c.id) forecast = it }
@@ -303,29 +290,6 @@ class CeppViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch {
             download(RATES_URL)?.let { if (parseRates(it).isNotEmpty()) rates = save("fx", it) }
-        }
-    }
-
-    fun updateBriefing(isNews: Boolean) {
-        if (briefing != null) return
-        briefing = isNews
-        briefingFailed = false
-        val c = city
-        viewModelScope.launch {
-            try {
-                val items = cityBriefing(c, isNews).joinToString("\n")
-                val result = save("${if (isNews) "news" else "week"}_${c.id}", items)
-                if (city.id == c.id) {
-                    if (isNews) news = result else week = result
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w("Cepp", "Briefing failed", e)
-                briefingFailed = true
-            } finally {
-                briefing = null
-            }
         }
     }
 

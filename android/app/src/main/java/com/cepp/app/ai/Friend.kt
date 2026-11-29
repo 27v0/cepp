@@ -5,9 +5,6 @@ import com.cepp.app.data.City
 import com.cepp.app.data.LatLng
 import com.cepp.app.data.SosFacts
 import com.cepp.app.data.checkDescription
-import com.google.firebase.ai.type.Tool
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 import com.cepp.app.data.center
 import com.cepp.app.data.distanceKm
@@ -270,8 +267,8 @@ suspend fun pickPlaces(city: City, request: String, here: LatLng?): PlacePick {
 suspend fun describeLocation(city: City, facts: SosFacts): Pair<String, Origin>? {
     // the direction and spelled-number checks only know Turkish so far
     if (city.localLanguage != "Turkish") return null
-    val prompt = "A tourist in ${city.name} is calling the 112 emergency operator. Write what they read out, in plain Turkish, first person, at most 2 short sentences after the opening and 25 words in total.\n" +
-        "Start with exactly \"Yardıma ihtiyacım var.\" Then the PLACE with its \"say exactly\" phrase word for word, then the road if there is one. No scenery, no greeting, no GPS coordinates.\n" +
+    val prompt = "A tourist in ${city.name} is calling the 112 emergency operator. Write what they read out, in plain Turkish, first person, one short sentence after the opening.\n" +
+        "Start with exactly \"Yardıma ihtiyacım var.\" Then the PLACE with its \"say exactly\" phrase word for word. No scenery, no greeting, no GPS coordinates.\n" +
         "Use ONLY the facts below. Do not add any number, name, direction or detail that is not in them. Write every number as digits, exactly as given.\n\n" +
         facts.lines.joinToString("\n")
     repeat(2) {
@@ -297,7 +294,7 @@ suspend fun describeLocation(city: City, facts: SosFacts): Pair<String, Origin>?
 @OptIn(PublicPreviewAPI::class)
 suspend fun suggestNow(city: City, context: String): String? {
     val prompt = "You are the traveler's local friend in ${city.name}. Based on the situation below, suggest ONE thing to do right now.\n" +
-        "Reply with a single casual sentence, max 18 words, no emoji, no quotes. Only suggest places or activities named in the situation below; never invent a restaurant, shop or venue name.\n\n$context"
+        "Reply with a single casual sentence that starts with a verb (never \"Let us\" or \"we\"), max 14 words, no emoji, no quotes. Only suggest places or activities named in the situation below; never invent a restaurant, shop or venue name.\n\n$context"
     return try {
         withTimeoutOrNull(12_000L) { model(false).generateContent(prompt).text }
             ?.trim()?.lines()?.first()?.trim('"', '\'')?.takeIf { it.length > 8 }
@@ -307,25 +304,4 @@ suspend fun suggestNow(city: City, context: String): String? {
         Log.w("Cepp", "suggestion failed", e)
         null
     }
-}
-
-/** Cloud only: live news and events need search grounding. Throws when it can't be fetched. */
-@OptIn(PublicPreviewAPI::class)
-suspend fun cityBriefing(city: City, news: Boolean): List<String> {
-    val today = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy", Locale.US))
-    val ask = if (news) {
-        "Today is $today. List 4 current local news items or practical advisories a traveler in ${city.name}, ${city.country} should know (road closures, weather alerts, strikes, site closures). One line each, under 20 words."
-    } else {
-        "Today is $today. List 4 events, markets, festivals or special openings happening in or near ${city.name}, ${city.country} in the next 7 days. Format each line as \"Day — Event — Place\". Under 20 words each. If you are not sure of an exact date, say \"this week\"."
-    }
-    val prompt = "$ask\nReturn only the list, one item per line starting with \"- \"."
-    // No fallback without search: an ungrounded model would make up today's news.
-    val raw = withTimeoutOrNull(45_000L) {
-        Firebase.ai(backend = GenerativeBackend.googleAI())
-            .generativeModel(modelName = "gemini-3.5-flash", tools = listOf(Tool.googleSearch()))
-            .generateContent(prompt).text
-    }
-    return raw.orEmpty().lines().map { it.trim() }.filter { Regex("^[-*•]\\s+").containsMatchIn(it) }
-        .map { it.replace(Regex("^[-*•]\\s+"), "").replace("**", "") }
-        .ifEmpty { error("No answer") }
 }

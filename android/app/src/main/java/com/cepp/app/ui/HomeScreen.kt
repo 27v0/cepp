@@ -1,5 +1,6 @@
 package com.cepp.app.ui
 
+import android.widget.Toast
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -100,8 +101,7 @@ fun HomeScreen(vm: CeppViewModel, onOpen: (String) -> Unit, onAsk: (String) -> U
                     onOpen("Map")
                 }, Modifier.fillMaxWidth().height(RoutesHeight))
                 Row(Modifier.height(row), horizontalArrangement = Arrangement.spacedBy(Gap), verticalAlignment = Alignment.CenterVertically) {
-                    TalkButton(onOpen, Modifier.size(minOf(col, row)))
-                    TripTile(vm, onOpen, Modifier.width(half).fillMaxHeight())
+                    TripTile(vm, onOpen, Modifier.weight(1f).fillMaxHeight())
                     SosButton({ onOpen("SOS") }, Modifier.size(minOf(col, row)))
                 }
             }
@@ -191,7 +191,7 @@ private fun FriendTile(city: City, here: LatLng?, idea: String?, onAsk: (String)
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Label(suggestion.label, 9.sp)
+            Label("Idea · ${suggestion.label}", 9.sp, modifier = Modifier.weight(1f))
             DotWave(Modifier.size(28.dp, 16.dp))
         }
         Text(
@@ -205,7 +205,7 @@ private fun FriendTile(city: City, here: LatLng?, idea: String?, onAsk: (String)
         )
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(7.dp).background(LedOff, CircleShape))
-            Label("Cepp", 8.sp, modifier = Modifier.padding(start = 6.dp).weight(1f))
+            Label("Ask Cepp how", 8.sp, modifier = Modifier.padding(start = 6.dp).weight(1f))
             Icon(painterResource(R.drawable.ic_arrow_up_right), null, Modifier.size(16.dp), tint = Ink)
         }
     }
@@ -295,19 +295,6 @@ private fun RoutesTile(city: City, onRoute: (Route?) -> Unit, modifier: Modifier
 }
 
 @Composable
-private fun TalkButton(onOpen: (String) -> Unit, modifier: Modifier) {
-    Column(
-        modifier.panel(CircleShape)
-            .clickable(onClickLabel = "Talk to locals") { onOpen("Talk") },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(painterResource(R.drawable.ic_languages), null, Modifier.size(20.dp), tint = Ink)
-        Label("Talk", 7.sp, modifier = Modifier.padding(top = 2.dp))
-    }
-}
-
-@Composable
 private fun TripTile(vm: CeppViewModel, onOpen: (String) -> Unit, modifier: Modifier) {
     val title = vm.list.title
     val entries = vm.city.tripItems(vm.list)
@@ -317,7 +304,7 @@ private fun TripTile(vm: CeppViewModel, onOpen: (String) -> Unit, modifier: Modi
         verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("$title checklist", Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("$done", fontFamily = Doto, fontWeight = FontWeight.Black, fontSize = 15.sp)
             Text("/${entries.size}", fontFamily = Doto, fontWeight = FontWeight.Black, fontSize = 15.sp, color = Muted)
         }
@@ -350,6 +337,7 @@ private fun SosButton(onConfirm: () -> Unit, modifier: Modifier) {
                     tryAwaitRelease()
                     if (progress.value < 1f) {
                         hold.cancel()
+                        Toast.makeText(view.context, "Press and hold for SOS", Toast.LENGTH_SHORT).show()
                         progress.snapTo(0f)
                     }
                 })

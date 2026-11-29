@@ -118,7 +118,7 @@ fun TripScreen(vm: CeppViewModel, onClose: () -> Unit, onPlan: (question: String
                 verticalArrangement = Arrangement.Center,
             ) {
                 Icon(painterResource(R.drawable.ic_sparkles), null, Modifier.size(18.dp), tint = if (count > 0) Red else Muted)
-                Label("Wrapped", 7.sp)
+                Label("My recap", 7.sp)
             }
         }
     }

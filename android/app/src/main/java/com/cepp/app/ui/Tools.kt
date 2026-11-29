@@ -126,33 +126,6 @@ fun WeatherTool(vm: CeppViewModel) {
 }
 
 @Composable
-fun BriefingTool(vm: CeppViewModel, isNews: Boolean) {
-    val data = if (isNews) vm.news else vm.week
-        ToolCard(if (isNews) "NEWS" else "WEEK", if (isNews) "Local news" else "This week", data?.at) {
-            if (data == null) {
-                Text("Nothing saved yet.", fontSize = 14.sp, color = Muted, modifier = Modifier.padding(top = 8.dp))
-            } else {
-                data.body.lines().forEachIndexed { i, line ->
-                    Row(Modifier.padding(top = 10.dp)) {
-                        Text("0${i + 1}", fontFamily = SpaceMono, fontSize = 11.sp, color = Muted, modifier = Modifier.padding(end = 12.dp))
-                        Text(line, fontSize = 14.sp, lineHeight = 19.sp)
-                    }
-                }
-                Label("Cloud AI · check before you rely on it", 8.sp, modifier = Modifier.padding(top = 10.dp))
-            }
-            val busy = vm.briefing == isNews
-            if (vm.briefingFailed) Text("Live search isn't available right now. Nothing was made up.", fontSize = 12.sp, color = Red, modifier = Modifier.padding(top = 8.dp))
-            Box(
-                Modifier.padding(top = 14.dp).height(44.dp).clip(CircleShape).border(1.dp, Ink, CircleShape)
-                    .clickable(enabled = vm.briefing == null, role = Role.Button) { vm.updateBriefing(isNews) }.padding(horizontal = 18.dp),
-                Alignment.Center,
-            ) {
-                Text(if (busy) "Asking the cloud…" else "Update now", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            }
-        }
-}
-
-@Composable
 fun Chip(text: String, on: Boolean, modifier: Modifier = Modifier, color: Color = Ink, onClick: () -> Unit) {
     Box(
         modifier.height(40.dp).clip(CircleShape).background(if (on) color else Color.Transparent)

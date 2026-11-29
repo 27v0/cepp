@@ -49,23 +49,3 @@ fun roadPath(legs: Map<String, Leg>, stops: List<Place>): RoadPath {
     }
     return RoadPath(coords, Math.round(km).toInt(), min, allRoads)
 }
-
-/** Closest baked road to a point: the two place ids it links and how far off it the point is. */
-fun nearestRoad(legs: Map<String, Leg>, p: LatLng): Pair<List<String>, Double>? {
-    val kx = 111.32 * Math.cos(Math.toRadians(p.lat))
-    val ky = 110.57 // local flat projection, fine at city scale
-    var best: Pair<List<String>, Double>? = null
-    legs.forEach { (key, leg) ->
-        decodePolyline(leg.line).zipWithNext { a, b ->
-            val ax = (a.lng - p.lng) * kx
-            val ay = (a.lat - p.lat) * ky
-            val dx = (b.lng - a.lng) * kx
-            val dy = (b.lat - a.lat) * ky
-            val len = dx * dx + dy * dy
-            val t = if (len > 0) (-(ax * dx + ay * dy) / len).coerceIn(0.0, 1.0) else 0.0
-            val km = Math.hypot(ax + t * dx, ay + t * dy)
-            if (km < (best?.second ?: Double.MAX_VALUE)) best = key.split('|') to km
-        }
-    }
-    return best
-}

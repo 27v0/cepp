@@ -57,7 +57,7 @@ private val topicLooks = listOf(
     "manners" to R.drawable.ic_coffee, "fall for" to R.drawable.ic_triangle_alert,
 )
 
-private enum class Sheet { FX, WEATHER, WEEK, NEWS }
+private enum class Sheet { FX, WEATHER }
 
 /** Glance first (weather, money, emergencies), then the know-how folded up by topic. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -146,11 +146,6 @@ fun LocalScreen(vm: CeppViewModel, onSos: () -> Unit) {
             }
         }
 
-        Label("What's on", 10.sp, modifier = Modifier.padding(top = 28.dp, bottom = 10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Quick("This week", R.drawable.ic_calendar_days, Modifier.weight(1f), Card, Ink) { sheet = Sheet.WEEK }
-            Quick("Local news", R.drawable.ic_list, Modifier.weight(1f), Card, Ink) { sheet = Sheet.NEWS }
-        }
     }
 
     sheet?.let { which ->
@@ -159,8 +154,6 @@ fun LocalScreen(vm: CeppViewModel, onSos: () -> Unit) {
                 when (which) {
                     Sheet.FX -> CurrencyTool(vm)
                     Sheet.WEATHER -> WeatherTool(vm)
-                    Sheet.WEEK -> BriefingTool(vm, false)
-                    Sheet.NEWS -> BriefingTool(vm, true)
                 }
             }
         }

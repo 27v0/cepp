@@ -188,7 +188,7 @@ private fun OriginMeta(origin: Origin, text: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         val led = when (origin) {
             Origin.ON_DEVICE -> Color(0xFF1FBF5B)
-            Origin.CLOUD -> Color(0xFFF0A20B)
+            Origin.CLOUD -> Color(0xFF1A73E8)
             Origin.CITY_FILE -> LedOff
         }
         Box(Modifier.size(7.dp).background(led, CircleShape))

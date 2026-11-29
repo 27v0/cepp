@@ -23,12 +23,19 @@ private fun stemOf(word: String) = stems.find { word.lowercase(tr).startsWith(it
 /** "güneybatısı" → "güneybatısındayım": a ready phrase, so the model never flips the point of view. */
 private fun iAmAt(dir: String) = dir + if (Regex("[eiöü][^aeıioöuü]*$").containsMatchIn(dir)) "ndeyim" else "ndayım"
 
+/** "Uçhisar Kalesi" → "Uçhisar Kalesi’nin": the case ending Turkish needs before "5,9 km batısındayım". */
+fun genitive(name: String): String {
+    val vowel = when (name.lowercase(tr).lastOrNull { it in VOWELS }) { 'a', 'ı' -> "ı"; 'o', 'u' -> "u"; 'ö', 'ü' -> "ü"; else -> "i" }
+    val buffer = if (name.lowercase(tr).last() in VOWELS) "n" else ""
+    return "$name’$buffer${vowel}n"
+}
+
 private fun trDistance(km: Double) =
     if (km < 1) "${maxOf(10, Math.round(km * 100) * 10)} m" else String.format(Locale.US, "%.1f km", km).replace('.', ',')
 
 private val number = Regex("\\d+(?:,\\d+)?")
 
-fun sosFacts(city: City, at: LatLng, accuracyM: Float, legs: Map<String, Leg>): SosFacts {
+fun sosFacts(city: City, at: LatLng, accuracyM: Float): SosFacts {
     val allowed = mutableSetOf("112")
     val dirAfter = mutableMapOf<String, String>()
     fun keep(s: String) = s.also { number.findAll(s).forEach { allowed.add(it.value) } }
@@ -37,18 +44,9 @@ fun sosFacts(city: City, at: LatLng, accuracyM: Float, legs: Map<String, Leg>): 
     val dist = keep(trDistance(distanceKm(near.coords, at)))
     val dir = turkishDirection(bearingDeg(near.coords, at))
     dirAfter[dist.substringBefore(' ')] = stemOf(dir)!!
-    val lines = mutableListOf("PLACE: ${near.localName} — say exactly \"$dist ${iAmAt(dir)}\" about it.")
-    // Baked legs have no road names, so name the road by the closer place it leads to.
-    nearestRoad(legs, at)?.let { (ids, km) ->
-        val ends = ids.mapNotNull { id -> city.places.find { it.id == id } }
-        ends.minByOrNull { distanceKm(it.coords, at) }?.let { toward ->
-            lines.add(
-                if (km < 0.05) "ROAD: caller is on the road to ${toward.localName}."
-                else "ROAD: the road to ${toward.localName} is ${keep(trDistance(km))} away.",
-            )
-        }
-    }
-    return SosFacts(lines, allowed, dirAfter, listOf(near.localName))
+    val name = near.localName.substringBefore(" (")
+    val line = "PLACE: say exactly \"${genitive(name)} $dist ${iAmAt(dir)}\"."
+    return SosFacts(listOf(line), allowed, dirAfter, listOf(name))
 }
 
 /** The no-AI call for help, in Turkish: "I need help. I am near X, 1,4 km east of it." */
@@ -77,6 +75,7 @@ private const val VOWELS = "aeıioöuü"
 /** Read-it-like-English spelling of Turkish. Syllables are regular: a consonant before a vowel starts one. */
 fun pronounce(turkish: String): String {
     val spoken = turkish
+        .replace("’", "")
         .replace(Regex("(\\d+),(\\d+)")) { "${spell(it.groupValues[1].toInt())} virgül ${spell(it.groupValues[2].toInt())}" }
         .replace(Regex("\\d+")) { spell(it.value.toInt()) }
         .replace(Regex("(?<!\\p{L})km(?!\\p{L})"), "kilometre").replace(Regex("(?<!\\p{L})m(?!\\p{L})"), "metre")
