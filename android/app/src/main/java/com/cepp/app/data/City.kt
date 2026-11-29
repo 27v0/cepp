@@ -57,6 +57,10 @@ data class City(
     val local: List<LocalSection> = emptyList(),
     val taxiStands: List<Stand> = emptyList(),
     val help: List<HelpPlace> = emptyList(),
+    val id: String = "",
+    val currency: String = "",
+    val cover: String = "images/cappadocia-cover.jpg",
+    val mapFile: String? = null,
 )
 
 private fun bullets(section: String?) =
@@ -96,6 +100,10 @@ fun parseCity(markdown: String): City {
     return City(
         name = meta.getValue("name"),
         country = meta.getValue("country"),
+        id = meta["id"].orEmpty(),
+        currency = meta["currency"].orEmpty(),
+        cover = meta["cover"]?.removePrefix("/") ?: "images/cappadocia-cover.jpg",
+        mapFile = meta["map"]?.substringAfterLast('/'),
         places = items(sections["Places"]).map { item ->
             val (lat, lng) = item.kv.getValue("coords").split(',').map { it.trim().toDouble() }
             Place(

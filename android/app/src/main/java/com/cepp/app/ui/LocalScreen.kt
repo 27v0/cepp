@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cepp.app.R
+import com.cepp.app.CeppViewModel
 import com.cepp.app.data.City
 import com.cepp.app.data.center
 import com.cepp.app.data.LatLng
@@ -57,9 +58,13 @@ private fun Heading(eyebrow: String, title: String) {
 }
 
 @Composable
-fun LocalScreen(city: City, here: LatLng?, onSos: () -> Unit) {
+fun LocalScreen(vm: CeppViewModel, onSos: () -> Unit) {
+    val city = vm.city
+    val here = vm.here
+    // refresh rates and forecast whenever the page is opened with signal
+    LaunchedEffect(city.id) { vm.loadTools() }
     val origin = here ?: city.center
-    var active by rememberSaveable { mutableIntStateOf(0) }
+    var active by rememberSaveable(city.id) { mutableIntStateOf(0) }
     Column(
         Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 100.dp + dockBottomPadding()),
@@ -129,14 +134,7 @@ fun LocalScreen(city: City, here: LatLng?, onSos: () -> Unit) {
 
         Spacer(Modifier.height(40.dp))
         Heading("Saved when online · readable offline", "Tools you'll actually use")
-        // TODO(step2): live rates, forecast and cloud briefings
-        listOf("FX" to "Currency", "WX" to "Weather", "WEEK" to "This week", "NEWS" to "Local news").forEach { (code, title) ->
-            Column(Modifier.padding(bottom = 10.dp).fillMaxWidth().panel().padding(20.dp)) {
-                Text(code, fontFamily = Doto, fontWeight = FontWeight.Black, fontSize = 13.sp, color = Muted)
-                Text(title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                Text("Nothing saved yet.", fontSize = 14.sp, color = Muted, modifier = Modifier.padding(top = 8.dp))
-            }
-        }
+        Tools(vm)
 
         Spacer(Modifier.height(30.dp))
         Heading("Works with zero signal", "Tools we hope you'll never need")

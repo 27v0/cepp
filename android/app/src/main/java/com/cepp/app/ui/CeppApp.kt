@@ -148,9 +148,14 @@ fun CeppApp(vm: CeppViewModel) {
                 Box(Modifier.nestedScroll(swipe)) { HomeScreen(vm, onOpen = { nav.open(it) }, onAsk = ask) }
             }
             composable("Map") { MapScreen(vm, ask) }
-            composable("Friend") { FriendScreen(vm, home) }
+            composable("Friend") {
+                FriendScreen(vm, home) { route ->
+                    vm.mapRoute = route
+                    nav.open("Map")
+                }
+            }
             composable("Talk") { TalkScreen(vm) }
-            composable("Local") { LocalScreen(vm.city, vm.here) { nav.open("SOS") } }
+            composable("Local") { LocalScreen(vm) { nav.open("SOS") } }
             composable("Discover", enterTransition = { EnterTransition.None }) {
                 DiscoverScreen(vm.city, vm.here, onClose = home, onAsk = ask, onMap = { place ->
                     vm.mapRoute = MapRoute(place.name, listOf(place))
@@ -166,7 +171,7 @@ fun CeppApp(vm: CeppViewModel) {
                     vm.send(question, extra = listText)
                 }
             }
-            composable("SOS") { SosScreen(vm.city, vm.here, vm.accuracy, home) }
+            composable("SOS") { SosScreen(vm, home) }
             composable("soon/{name}") { ComingNext(it.arguments?.getString("name").orEmpty(), home) }
         }
         // Keep scrolled content from showing through the system navigation buttons

@@ -16,6 +16,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -68,6 +70,7 @@ private val HeroRadius = 26.dp
 @Composable
 fun HomeScreen(vm: CeppViewModel, onOpen: (String) -> Unit, onAsk: (String) -> Unit) {
     val city = vm.city
+    LaunchedEffect(city.id, vm.here != null, vm.done.size) { vm.refreshSuggestion() }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val gridHeight = maxOf(maxHeight - 100.dp - dockBottomPadding(), 560.dp)
         val row = (gridHeight - Gap * 5) / 6
@@ -82,10 +85,10 @@ fun HomeScreen(vm: CeppViewModel, onOpen: (String) -> Unit, onAsk: (String) -> U
                 .padding(bottom = 80.dp + dockBottomPadding()),
         ) {
             // Hero runs 20dp past its two rows (its corners flare down beside the next tiles, drawn above it)
-            Hero(city, onOpen, Modifier.fillMaxWidth().height(tall + 20.dp))
+            Hero(vm, onOpen, Modifier.fillMaxWidth().height(tall + 20.dp))
             Column(Modifier.offset(y = -Gap).padding(horizontal = Gutter), verticalArrangement = Arrangement.spacedBy(Gap)) {
                 Row(Modifier.height(tall), horizontalArrangement = Arrangement.spacedBy(Gap)) {
-                    FriendTile(city, vm.here, onAsk, Modifier.width(half).fillMaxHeight())
+                    FriendTile(city, vm.here, vm.suggestion, onAsk, Modifier.width(half).fillMaxHeight())
                     NearestTile(city, vm.here, onAsk, Modifier.width(half).fillMaxHeight())
                 }
                 RoutesTile(city, { route ->
@@ -119,31 +122,37 @@ private class FlaredBottom(private val radius: Dp) : Shape {
 }
 
 @Composable
-private fun Hero(city: City, onOpen: (String) -> Unit, modifier: Modifier) {
+private fun Hero(vm: CeppViewModel, onOpen: (String) -> Unit, modifier: Modifier) {
+    val city = vm.city
+    var picking by remember { mutableStateOf(false) }
     val hour = remember { LocalTime.now().hour }
     val greeting = if (hour < 12) "Good morning" else if (hour < 18) "Good afternoon" else "Good evening"
     Box(modifier.clip(FlaredBottom(HeroRadius)).background(Color(0xFF2B2A27))) {
-        AssetImage("images/cappadocia-cover.jpg", Modifier.fillMaxSize(), maxWidthPx = 2000)
+        AssetImage(city.cover, Modifier.fillMaxSize(), maxWidthPx = 2000)
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.35f), 0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.7f)),
             ),
         )
-        // TODO(step2): city picker (only Cappadocia is bundled) and GPS auto-pick
-        Row(
-            Modifier
-                .statusBarsPadding()
-                .padding(start = 20.dp, top = 6.dp)
-                .height(32.dp)
-                .clip(CircleShape)
-                .background(Color.Black.copy(alpha = 0.35f))
-                .clickable(role = Role.Button) { onOpen("City picker") }
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Label("City · ${city.name}", 9.sp, Color.White)
-            Icon(painterResource(R.drawable.ic_chevron_down), null, Modifier.size(12.dp), tint = Color.White)
+        Box(Modifier.statusBarsPadding().padding(start = 20.dp, top = 6.dp)) {
+            Row(
+                Modifier
+                    .height(32.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.35f))
+                    .clickable(role = Role.Button) { picking = true }
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Label("City · ${city.name}", 9.sp, Color.White)
+                Icon(painterResource(R.drawable.ic_chevron_down), null, Modifier.size(12.dp), tint = Color.White)
+            }
+            DropdownMenu(picking, onDismissRequest = { picking = false }) {
+                vm.cities.forEach { c ->
+                    DropdownMenuItem(text = { Text("${c.name} · ${c.country}") }, onClick = { vm.chooseCity(c); picking = false })
+                }
+            }
         }
         Column(
             Modifier
@@ -190,9 +199,9 @@ private fun DotWave(modifier: Modifier) {
 }
 
 @Composable
-private fun FriendTile(city: City, here: LatLng?, onAsk: (String) -> Unit, modifier: Modifier) {
-    // TODO(step2): AI suggestion through Firebase AI Logic; this is the time-of-day pick from the city file
-    val suggestion = remember(city, here) { city.suggestion(LocalTime.now().hour, here) }
+private fun FriendTile(city: City, here: LatLng?, idea: String?, onAsk: (String) -> Unit, modifier: Modifier) {
+    val rule = remember(city, here) { city.suggestion(LocalTime.now().hour, here) }
+    val suggestion = if (idea == null) rule else rule.copy(text = idea)
     Column(
         modifier.panel().clickable { onAsk("${suggestion.text} Tell me more: how do I get there and what should I know?") }.padding(16.dp),
         verticalArrangement = Arrangement.SpaceBetween,
@@ -258,6 +267,7 @@ private fun NearestTile(city: City, here: LatLng?, onAsk: (String) -> Unit, modi
 
 @Composable
 private fun RoutesTile(city: City, onRoute: (Route) -> Unit, modifier: Modifier) {
+    val cover = city.cover
     val routes = remember(city) { city.routes() }
     Column(modifier.panel().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
         Label("Popular routes", 8.sp, modifier = Modifier.padding(horizontal = 4.dp))
@@ -271,7 +281,7 @@ private fun RoutesTile(city: City, onRoute: (Route) -> Unit, modifier: Modifier)
                     Row(horizontalArrangement = Arrangement.spacedBy((-12).dp)) {
                         route.stops.take(3).forEach { stop ->
                             AssetImage(
-                                stop.image ?: "images/cappadocia-cover.jpg",
+                                stop.image ?: cover,
                                 Modifier.size(32.dp).background(Paper, CircleShape).padding(2.dp).clip(CircleShape),
                                 maxWidthPx = 160,
                             )

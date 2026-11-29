@@ -3,7 +3,13 @@ package com.cepp.app
 import com.cepp.app.ai.starterTemplates
 import com.cepp.app.ai.startersFor
 import com.cepp.app.ai.pickPlaces
-import com.cepp.app.data.Place
+import android.util.Log
+import com.cepp.app.ai.describeLocation
+import com.cepp.app.ai.suggestNow
+import com.cepp.app.ai.cityBriefing
+import com.cepp.app.data.*
+import kotlinx.coroutines.CancellationException
+import java.time.LocalTime
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Application
@@ -25,10 +31,6 @@ import com.cepp.app.ai.askFriend
 import com.cepp.app.ai.Translation
 import com.cepp.app.ai.prepareOnDevice
 import com.cepp.app.ai.translate
-import com.cepp.app.data.City
-import com.cepp.app.data.CityList
-import com.cepp.app.data.LatLng
-import com.cepp.app.data.parseCity
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -44,8 +46,28 @@ data class Message(
 data class MapRoute(val title: String, val stops: List<Place>, val note: String = "", val origin: Origin? = null)
 
 class CeppViewModel(app: Application) : AndroidViewModel(app) {
-    // shortcut: parsed on the main thread (one 20 KB file); move it off when more cities are bundled
-    val city: City = parseCity(app.assets.open("cappadocia.md").bufferedReader().use { it.readText() })
+    // shortcut: three small files parsed on the main thread; move off it if the list grows
+    val cities: List<City> = listOf("cappadocia.md", "cities/petra.md", "cities/zion.md")
+        .map { path -> parseCity(app.assets.open(path).bufferedReader().use { it.readText() }) }
+    private val prefs = app.getSharedPreferences("cepp", Context.MODE_PRIVATE)
+    var city by mutableStateOf(cities.find { it.id == prefs.getString("city", null) } ?: cities.first())
+        private set
+    val legs: Map<String, Leg> = parseLegs(app.assets.open("map/roads.json").bufferedReader().use { it.readText() })
+
+    fun chooseCity(next: City, byHand: Boolean = true) {
+        if (byHand) prefs.edit().putString("city", next.id).apply()
+        if (next.id == city.id) return
+        newChat()
+        draft = ""
+        starters = null
+        mapRoute = null
+        forLocal = null
+        forTraveler = null
+        suggestion = null
+        city = next
+        mine = savedMine()
+        loadTools()
+    }
 
     // Chat. shortcut: history lives as long as the process; persist it when the app needs it across launches
     val messages = mutableStateListOf<Message>()
@@ -56,10 +78,6 @@ class CeppViewModel(app: Application) : AndroidViewModel(app) {
 
     var deviceAi by mutableStateOf<String?>(null)
         private set
-
-    init {
-        viewModelScope.launch { prepareOnDevice { deviceAi = it } }
-    }
 
     /** Set after the Discover feed: the chat opens on starter questions even if there is history. */
     var starters by mutableStateOf<List<String>?>(null)
@@ -143,6 +161,10 @@ class CeppViewModel(app: Application) : AndroidViewModel(app) {
         if (here == null || fix.accuracy <= accuracy * 2 || fix.provider == LocationManager.GPS_PROVIDER) {
             here = LatLng(fix.latitude, fix.longitude)
             accuracy = fix.accuracy
+            // GPS picks the city unless the traveler has chosen one
+            if (!prefs.contains("city")) {
+                cities.find { distanceKm(it.center, here!!) < 80 }?.let { chooseCity(it, byHand = false) }
+            }
         }
     }
 
@@ -162,21 +184,153 @@ class CeppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun stopLocation() = locations.removeUpdates(listener)
 
-    // Trip lists: ticks are stored on the phone
-    private val prefs = app.getSharedPreferences("cepp", Context.MODE_PRIVATE)
+    // Trip lists: ticks (with their time, for the wrap) and "My list" are stored on the phone
     var done by mutableStateOf(prefs.getStringSet("done", emptySet()).orEmpty().toSet())
         private set
     var listId by mutableStateOf(prefs.getString("list", null))
         private set
-    val list: CityList get() = city.lists.find { it.id == listId } ?: city.lists.first()
+    private fun savedMine() = prefs.getString("mine_${city.id}", null)?.split('\n')?.filter { it.isNotEmpty() }
+    private var mine by mutableStateOf(savedMine())
+
+    private fun key(raw: String) = if (city.activities.any { it.id == raw }) "act:$raw" else "place:$raw"
+    /** Every id in the city: what lists are built from. */
+    val pool: List<String> get() = city.activities.map { it.id } + city.places.map { it.id }
+
+    val lists: List<CityList>
+        get() = listOfNotNull(mine?.let { CityList("mine", "My list", it, "Yours: add, remove, make it fit you.") }) +
+            city.lists +
+            city.routes().map { r -> CityList("theme:${r.id}", r.title, r.stops.map { it.id }) } +
+            CityList("all", "Everything", pool, "Every place and thing to do in ${city.name}.")
+    val list: CityList get() = lists.find { it.id == listId } ?: city.lists.firstOrNull() ?: lists.first()
 
     fun toggle(key: String) {
-        done = if (key in done) done - key else done + key
-        prefs.edit().putStringSet("done", done).apply()
+        val on = key !in done
+        done = if (on) done + key else done - key
+        prefs.edit().putStringSet("done", done).putLong("at_$key", if (on) System.currentTimeMillis() else 0L).apply()
     }
+
+    fun checkedAt(key: String) = prefs.getLong("at_$key", 0L)
 
     fun choose(id: String) {
         listId = id
         prefs.edit().putString("list", id).apply()
+    }
+
+    /** Any edit turns the current list into "My list", so the ready-made ones stay intact. */
+    fun edit(rawId: String, add: Boolean) {
+        val next = list.ids.filter { it != rawId } + if (add) listOf(rawId) else emptyList()
+        mine = next
+        prefs.edit().putString("mine_${city.id}", next.joinToString("\n")).apply()
+        choose("mine")
+    }
+
+    // Home tile: the on-device or cloud-lite model's idea for right now; the city file's pick until then
+    var suggestion by mutableStateOf<String?>(null)
+        private set
+    private var suggestedFor = ""
+
+    fun refreshSuggestion() {
+        val hour = LocalTime.now().hour
+        val origin = here ?: city.center
+        val key = "${city.id}|$hour|${Math.round(origin.lat * 100)}|${Math.round(origin.lng * 100)}|${done.size}"
+        if (key == suggestedFor) return
+        suggestedFor = key
+        val slot = city.suggestion(hour).label
+        val nearby = city.places.sortedBy { distanceKm(origin, it.coords) }.take(5)
+            .joinToString("; ") { "${it.name} (${formatKm(distanceKm(origin, it.coords))}, ${it.duration})" }
+        val ticked = city.tripItems(CityList("", "", pool)).filter { it.key in done }.joinToString("; ") { it.title }
+        val situation = "Local time: $hour:00 ($slot).\nClosest places: $nearby.\n" +
+            (if (ticked.isEmpty()) "Nothing checked off yet." else "Already done: $ticked.") + "\n" +
+            "Things to do here: ${city.activities.joinToString("; ") { "${it.title}${it.time?.let { t -> " (best: $t)" }.orEmpty()}" }}."
+        val asked = city.id
+        viewModelScope.launch {
+            val text = suggestNow(city, situation)
+            if (asked == city.id) suggestion = text
+        }
+    }
+
+    // SOS: one AI description per opening, checked against the facts
+    var sosLine by mutableStateOf<Pair<String, Origin>?>(null)
+        private set
+    var sosWriting by mutableStateOf(false)
+        private set
+    private var sosJob: Job? = null
+
+    fun describeSos() {
+        val at = here ?: return
+        val facts = sosFacts(city, at, accuracy, legs)
+        sosJob?.cancel()
+        sosLine = null
+        sosWriting = true
+        sosJob = viewModelScope.launch {
+            sosLine = describeLocation(city, facts)
+            sosWriting = false
+        }
+    }
+
+    // Local tools: fetched when online, saved for when there is no signal
+    var forecast by mutableStateOf<Saved?>(null)
+        private set
+    var rates by mutableStateOf<Saved?>(null)
+        private set
+    var news by mutableStateOf<Saved?>(null)
+        private set
+    var week by mutableStateOf<Saved?>(null)
+        private set
+    var briefing by mutableStateOf<Boolean?>(null)
+        private set
+    var briefingFailed by mutableStateOf(false)
+        private set
+
+    private fun saved(name: String) = prefs.getString(name, null)?.let { Saved(it, prefs.getLong("${name}_at", 0L)) }
+    private fun save(name: String, body: String): Saved {
+        val now = System.currentTimeMillis()
+        prefs.edit().putString(name, body).putLong("${name}_at", now).apply()
+        return Saved(body, now)
+    }
+
+    fun loadTools() {
+        val c = city
+        forecast = saved("wx_${c.id}")
+        rates = saved("fx")
+        news = saved("news_${c.id}")
+        week = saved("week_${c.id}")
+        briefingFailed = false
+        viewModelScope.launch {
+            download(forecastUrl(c.center))?.let { body ->
+                if (parseForecast(body) != null) save("wx_${c.id}", body).also { if (city.id == c.id) forecast = it }
+            }
+        }
+        viewModelScope.launch {
+            download(RATES_URL)?.let { if (parseRates(it).isNotEmpty()) rates = save("fx", it) }
+        }
+    }
+
+    fun updateBriefing(isNews: Boolean) {
+        if (briefing != null) return
+        briefing = isNews
+        briefingFailed = false
+        val c = city
+        viewModelScope.launch {
+            try {
+                val items = cityBriefing(c, isNews).joinToString("\n")
+                val result = save("${if (isNews) "news" else "week"}_${c.id}", items)
+                if (city.id == c.id) {
+                    if (isNews) news = result else week = result
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("Cepp", "Briefing failed", e)
+                briefingFailed = true
+            } finally {
+                briefing = null
+            }
+        }
+    }
+
+    init {
+        viewModelScope.launch { prepareOnDevice { deviceAi = it } }
+        loadTools()
     }
 }

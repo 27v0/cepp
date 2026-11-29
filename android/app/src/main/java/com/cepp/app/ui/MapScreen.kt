@@ -54,7 +54,6 @@ import com.cepp.app.ui.theme.*
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLngBounds
@@ -85,21 +84,13 @@ private fun categoryIcon(category: String) = when (category) {
 private fun Place.shortName() = name.substringBefore('(').trim()
 
 /** The bundled map file has to be a real file for MapLibre; copied out of the APK once. */
-private fun offlineStyle(context: Context): String {
-    val target = File(context.filesDir, "cappadocia.pmtiles")
-    context.assets.open("cappadocia.pmtiles").use { input ->
+private fun offlineStyle(context: Context, file: String): String {
+    val target = File(context.filesDir, file)
+    context.assets.open(file).use { input ->
         if (target.length() != input.available().toLong()) target.outputStream().use { input.copyTo(it) }
     }
     return context.assets.open("map/style.json").bufferedReader().use { it.readText() }
         .replace("\"PMTILES\"", "\"pmtiles://file://${target.absolutePath}\"")
-}
-
-private fun legs(context: Context): Map<String, Leg> {
-    val json = JSONObject(context.assets.open("map/roads.json").bufferedReader().use { it.readText() }).getJSONObject("legs")
-    return json.keys().asSequence().associateWith { key ->
-        val leg = json.getJSONObject(key)
-        Leg(leg.getDouble("km"), leg.getInt("min"), leg.getString("line"))
-    }
 }
 
 /** Centres a child on a map coordinate; reading [frame] re-places it whenever the camera moves. */
@@ -119,8 +110,12 @@ fun MapScreen(vm: CeppViewModel, onAsk: (String) -> Unit) {
     val city = vm.city
     val density = LocalDensity.current
     val route = vm.mapRoute
-    val roads = remember { legs(context) }
-    val road = remember(route) { route?.stops?.takeIf { it.size > 1 }?.let { roadPath(roads, it) } }
+    val file = city.mapFile?.takeIf { name -> remember(name) { name in context.assets.list("").orEmpty() } }
+    if (file == null) {
+        Box(Modifier.fillMaxSize().padding(32.dp), Alignment.Center) { Text("No offline map for ${city.name} yet.", color = Muted) }
+        return
+    }
+    val road = remember(route) { route?.stops?.takeIf { it.size > 1 }?.let { roadPath(vm.legs, it) } }
 
     var selectedId by remember { mutableStateOf(city.places.first().id) }
     var listOpen by remember { mutableStateOf(false) }
@@ -158,7 +153,7 @@ fun MapScreen(vm: CeppViewModel, onAsk: (String) -> Unit) {
 
     val compassTop = WindowInsets.statusBars.getTop(density) + with(density) { 74.dp.roundToPx() }
     LaunchedEffect(Unit) {
-        val json = withContext(Dispatchers.IO) { offlineStyle(context) }
+        val json = withContext(Dispatchers.IO) { offlineStyle(context, file) }
         mapView.getMapAsync { m ->
             m.uiSettings.compassGravity = Gravity.TOP or Gravity.END
             m.uiSettings.setCompassMargins(0, compassTop, with(density) { 16.dp.roundToPx() }, 0)

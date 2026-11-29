@@ -39,6 +39,8 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cepp.app.CeppViewModel
+import com.cepp.app.MapRoute
+import com.cepp.app.data.placesIn
 import com.cepp.app.Message
 import com.cepp.app.R
 import com.cepp.app.ai.Origin
@@ -54,7 +56,7 @@ private val defaultStarters = listOf(
 
 /** Full-screen chat: no dock, only the composer. */
 @Composable
-fun FriendScreen(vm: CeppViewModel, onClose: () -> Unit) {
+fun FriendScreen(vm: CeppViewModel, onClose: () -> Unit, onShowOnMap: (MapRoute) -> Unit) {
     var planMode by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val fresh = vm.messages.isEmpty() || vm.starters != null
@@ -78,7 +80,7 @@ fun FriendScreen(vm: CeppViewModel, onClose: () -> Unit) {
 
         if (fresh) {
             Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Bottom) {
-                (vm.starters ?: defaultStarters).chunked(2).forEach { pair ->
+                (vm.starters ?: if (vm.city.id.startsWith("cappadocia")) defaultStarters else listOf("What should I see first in ${vm.city.name}?", "Where do locals eat in ${vm.city.name}?", "I have half a day, plan it for me")).chunked(2).forEach { pair ->
                     Row(
                         Modifier.padding(bottom = 8.dp).height(IntrinsicSize.Min),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -103,7 +105,10 @@ fun FriendScreen(vm: CeppViewModel, onClose: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(24.dp),
                 contentPadding = PaddingValues(vertical = 12.dp),
             ) {
-                items(vm.messages) { Bubble(it) }
+                items(vm.messages) { message ->
+                    val stops = if (message.fromUser) emptyList() else remember(message, vm.city) { vm.city.placesIn(message.text) }
+                    Bubble(message, stops.size) { onShowOnMap(MapRoute(if (stops.size > 1) "From our chat" else stops[0].name, stops)) }
+                }
                 if (vm.thinking) item { Label("Thinking about ${vm.city.name}…", 10.sp) }
             }
         }
@@ -178,7 +183,7 @@ private fun OriginMeta(origin: Origin, text: String) {
 }
 
 @Composable
-private fun Bubble(message: Message) {
+private fun Bubble(message: Message, places: Int, onShowOnMap: () -> Unit) {
     if (message.fromUser) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
             Text(
@@ -196,6 +201,17 @@ private fun Bubble(message: Message) {
         Column {
             if (message.deepPlan) Label("Day plan", 9.sp, Red, Modifier.padding(bottom = 8.dp))
             SelectionContainer { FormattedText(message.text) }
+            if (places > 0) {
+                Row(
+                    Modifier.padding(top = 12.dp).height(36.dp).clip(CircleShape).border(1.dp, Rule, CircleShape)
+                        .clickable(role = Role.Button, onClick = onShowOnMap).padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(painterResource(R.drawable.ic_map), null, Modifier.size(14.dp), tint = Ink)
+                    Text("Show ${if (places > 1) "$places places" else "it"} on the map", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
             message.origin?.let {
                 Spacer(Modifier.height(12.dp))
                 OriginMeta(it, "${it.label} · ${String.format(Locale.US, "%.1f", message.seconds)}s")

@@ -24,6 +24,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cepp.app.R
+import com.cepp.app.CeppViewModel
+import com.cepp.app.ai.Origin
 import com.cepp.app.data.City
 import com.cepp.app.data.LatLng
 import com.cepp.app.data.bearingDeg
@@ -36,12 +38,17 @@ import java.util.Locale
 
 /** Works offline. Numbers come from the hand-checked city file, never from the AI. */
 @Composable
-fun SosScreen(city: City, here: LatLng?, accuracy: Float, onClose: () -> Unit) {
+fun SosScreen(vm: CeppViewModel, onClose: () -> Unit) {
+    val city = vm.city
+    val here = vm.here
+    val accuracy = vm.accuracy
+    // run on the first fix only, not on every GPS tick
+    LaunchedEffect(here != null) { vm.describeSos() }
     val context = LocalContext.current
     val speak = rememberSpeaker()
     var copied by remember { mutableStateOf(false) }
     // Nearest landmark, and the direction FROM it TO the traveler: that's how a rescuer reads it.
-    // Template sentences only, never AI.
+    // These two are templates; the checked AI sentence is shown separately.
     val landmark = here?.let { h -> city.places.minBy { distanceKm(h, it.coords) } }
     val english: String?
     val local: String?
@@ -64,7 +71,7 @@ fun SosScreen(city: City, here: LatLng?, accuracy: Float, onClose: () -> Unit) {
         english,
         coords?.let { "GPS: $it" },
         coords?.let { "https://maps.google.com/?q=${it.replace(" ", "")}" },
-        local,
+        vm.sosLine?.first ?: local,
     ).joinToString("\n")
     val number = Regex("\\d{3,}").find(city.emergency)?.value ?: "112"
     Column(
@@ -97,6 +104,18 @@ fun SosScreen(city: City, here: LatLng?, accuracy: Float, onClose: () -> Unit) {
                 Text("±${accuracy.toInt()} m", fontFamily = SpaceMono, fontSize = 12.sp, color = Color.White.copy(alpha = 0.8f))
             } else {
                 Text("Waiting for a location fix. Check that location is on, or describe the last place you passed.", color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
+            }
+        }
+
+        if (vm.sosWriting) Label("Writing directions from the map…", 9.sp, Color.White.copy(alpha = 0.75f), Modifier.padding(top = 16.dp))
+        vm.sosLine?.let { (line, origin) ->
+            Column(Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).clickable(onClickLabel = "Read aloud") { speak(line, Locale.forLanguageTag("tr-TR")) }.padding(18.dp)) {
+                Label(if (origin == Origin.ON_DEVICE) "On this phone · location never sent" else "Gemini · cloud", 9.sp, Color(0xFFB0121A))
+                Label("Checked against map data", 9.sp, Color(0xFFB0121A))
+                Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("“$line”", Modifier.weight(1f), color = Ink, fontSize = 18.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold)
+                    Icon(painterResource(R.drawable.ic_volume_2), "Read aloud", Modifier.padding(start = 12.dp).size(22.dp), tint = Red)
+                }
             }
         }
 

@@ -28,6 +28,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cepp.app.CeppViewModel
 import com.cepp.app.R
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.draw.alpha
+import com.cepp.app.data.CityList
+import com.cepp.app.data.PlanPrefs
+import com.cepp.app.data.parseForecast
+import com.cepp.app.data.planContext
+import com.cepp.app.data.weatherWord
 import com.cepp.app.data.TripItem
 import com.cepp.app.data.tripItems
 import com.cepp.app.ui.theme.*
@@ -39,6 +48,10 @@ fun TripScreen(vm: CeppViewModel, onClose: () -> Unit, onPlan: (question: String
     val items = vm.city.tripItems(list)
     val count = items.count { it.key in vm.done }
     var picking by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
+    var planning by remember { mutableStateOf(false) }
+    var wrapped by remember { mutableStateOf(false) }
+    val notIn = vm.city.tripItems(CityList("", "", vm.pool.filter { it !in list.ids }))
 
     Column(Modifier.fillMaxSize().systemBarsPadding()) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
@@ -54,7 +67,7 @@ fun TripScreen(vm: CeppViewModel, onClose: () -> Unit, onPlan: (question: String
                             Icon(painterResource(R.drawable.ic_chevron_down), null, Modifier.size(14.dp), tint = Ink)
                         }
                         DropdownMenu(picking, onDismissRequest = { picking = false }) {
-                            vm.city.lists.forEach { l ->
+                            vm.lists.forEach { l ->
                                 DropdownMenuItem(text = { Text(l.title) }, onClick = { vm.choose(l.id); picking = false })
                             }
                         }
@@ -65,6 +78,11 @@ fun TripScreen(vm: CeppViewModel, onClose: () -> Unit, onPlan: (question: String
                     }
                     Text(list.blurb, fontSize = 14.sp, color = Color(0xFF4A4A47))
                 }
+                RoundButton(
+                    if (editing) R.drawable.ic_check else R.drawable.ic_square_pen,
+                    if (editing) "Done editing" else "Edit list",
+                    Modifier.padding(end = 8.dp),
+                ) { editing = !editing }
                 RoundButton(R.drawable.ic_close, "Close list", onClick = onClose)
             }
             FlowRow(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -75,25 +93,93 @@ fun TripScreen(vm: CeppViewModel, onClose: () -> Unit, onPlan: (question: String
                 if (group.isNotEmpty()) Label(heading, 10.sp, modifier = Modifier.padding(top = 32.dp))
                 group.forEachIndexed { i, item ->
                     if (i > 0) HorizontalDivider(color = Rule)
-                    TripRow(item, item.key in vm.done) { vm.toggle(item.key) }
+                    if (editing) EditRow(item, "Remove") { vm.edit(item.key.substringAfter(':'), add = false) }
+                    else TripRow(item, item.key in vm.done) { vm.toggle(item.key) }
                 }
+            }
+            if (editing && notIn.isNotEmpty()) {
+                Label("Add to this list", 10.sp, modifier = Modifier.padding(top = 32.dp))
+                notIn.forEach { item -> EditRow(item, "Add") { vm.edit(item.key.substringAfter(':'), add = true) } }
             }
             Spacer(Modifier.height(24.dp))
         }
-        Row(
-            Modifier.padding(20.dp, 12.dp, 20.dp, 16.dp).fillMaxWidth().height(56.dp).clip(CircleShape).background(Ink)
-                .clickable(role = Role.Button) {
-                    onPlan(
-                        "Plan my \"${list.title}\" list.",
-                        items.joinToString("\n") { "- ${it.title}${if (it.key in vm.done) " (already done)" else ""}: ${it.detail}" },
-                    )
-                },
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(painterResource(R.drawable.ic_cepp), null, Modifier.size(20.dp), tint = Color.White)
-            Text("Plan it with Cepp", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
+        Row(Modifier.padding(20.dp, 12.dp, 20.dp, 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                Modifier.weight(1f).height(56.dp).clip(CircleShape).background(Ink)
+                    .clickable(enabled = items.isNotEmpty(), role = Role.Button) { planning = true },
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(painterResource(R.drawable.ic_cepp), null, Modifier.size(20.dp), tint = Color.White)
+                Text("Plan it with Cepp", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
+            }
+            val all = items.isNotEmpty() && count == items.size
+            Box(
+                Modifier.size(56.dp).alpha(if (count > 0) 1f else 0.4f).clip(CircleShape).background(if (all) Red else Card)
+                    .border(1.dp, if (all) Red else Rule, CircleShape).clickable(enabled = count > 0, role = Role.Button) { wrapped = true },
+                Alignment.Center,
+            ) {
+                Icon(painterResource(R.drawable.ic_sparkles), "Preview my wrap", Modifier.size(20.dp), tint = if (all) Color.White else Ink)
+            }
         }
+    }
+
+    if (planning) {
+        PlanSheet(list.title, items.size, onDismiss = { planning = false }) { prefs ->
+            planning = false
+            val days = vm.forecast?.let { parseForecast(it.body) }?.days.orEmpty()
+                .map { "- ${it.date}: ${weatherWord(it.code).lowercase()}, ${it.min}–${it.max}°C" }
+            val open = items.filter { it.key !in vm.done }.ifEmpty { items }
+            val loves = if (prefs.likes.isEmpty()) "" else ", I love ${prefs.likes.joinToString(", ").lowercase()}"
+            onPlan(
+                "Plan my \"${list.title}\" list: ${prefs.days} ${if (prefs.days == 1) "day" else "days"}, ${if (prefs.packed) "packed" else "relaxed"} pace$loves.",
+                vm.city.planContext(open, prefs, vm.here, vm.legs, days),
+            )
+        }
+    }
+    if (wrapped) Wrapped(vm, items) { wrapped = false }
+}
+
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@Composable
+private fun PlanSheet(title: String, stops: Int, onDismiss: () -> Unit, onPlan: (PlanPrefs) -> Unit) {
+    var prefs by remember { mutableStateOf(PlanPrefs()) }
+    ModalBottomSheet(onDismiss, containerColor = Paper, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 20.dp)) {
+            Label("Plan $title · $stops stops", 10.sp)
+            Text("How long, how fast, what do you love?", fontFamily = InstrumentSerif, fontSize = 30.sp, lineHeight = 33.sp, modifier = Modifier.padding(top = 4.dp))
+            Label("Days", 9.sp, modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                (1..4).forEach { d -> Chip("$d", prefs.days == d, Modifier.weight(1f)) { prefs = prefs.copy(days = d) } }
+            }
+            Label("Pace", 9.sp, modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chip("Relaxed", !prefs.packed, Modifier.weight(1f)) { prefs = prefs.copy(packed = false) }
+                Chip("Packed", prefs.packed, Modifier.weight(1f)) { prefs = prefs.copy(packed = true) }
+            }
+            Label("You love", 9.sp, modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Food", "History", "Views", "Walks", "Photos", "Wine").forEach { like ->
+                    val on = like in prefs.likes
+                    Chip(like, on, color = Red) { prefs = prefs.copy(likes = if (on) prefs.likes - like else prefs.likes + like) }
+                }
+            }
+            Text("Cepp orders your stops by real road distance, adds the saved forecast and builds the days.", fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 20.dp))
+            Box(
+                Modifier.padding(top = 16.dp).fillMaxWidth().height(56.dp).clip(CircleShape).background(Ink)
+                    .clickable(role = Role.Button) { onPlan(prefs) },
+                Alignment.Center,
+            ) { Text("Make my plan", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+        }
+    }
+}
+
+@Composable
+private fun EditRow(item: TripItem, action: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        item.image?.let { AssetImage(it, Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)), maxWidthPx = 160) }
+        Text(item.title, Modifier.weight(1f), fontSize = 15.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
+        Chip(action, action == "Add", onClick = onClick)
     }
 }
 
