@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -99,6 +100,10 @@ fun CeppApp(vm: CeppViewModel) {
             }
             composable("SOS") { SosScreen(vm.city, home) }
             composable("soon/{name}") { ComingNext(it.arguments?.getString("name").orEmpty(), home) }
+        }
+        // Keep scrolled content from showing through the system navigation buttons
+        if (screen == "Talk" || screen == "Local") {
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsBottomHeight(WindowInsets.navigationBars).background(Paper))
         }
         // Full-screen screens have no dock, as in the PWA
         if (screen !in setOf("Friend", "Discover", "Trip", "SOS")) {

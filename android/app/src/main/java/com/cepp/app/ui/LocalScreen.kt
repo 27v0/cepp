@@ -57,7 +57,7 @@ private fun Heading(eyebrow: String, title: String) {
 fun LocalScreen(city: City, onSos: () -> Unit) {
     var active by rememberSaveable { mutableIntStateOf(0) }
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding()
+        Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 100.dp + dockBottomPadding()),
     ) {
         Heading("What your friend would tell you", "Like a local")

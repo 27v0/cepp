@@ -31,7 +31,7 @@ fun SosScreen(city: City, onClose: () -> Unit) {
     val context = LocalContext.current
     val number = Regex("\\d{3,}").find(city.emergency)?.value ?: "112"
     Column(
-        Modifier.fillMaxSize().background(Red).verticalScroll(rememberScrollState()).systemBarsPadding().padding(20.dp),
+        Modifier.fillMaxSize().background(Red).systemBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Label("Emergency card · works offline", 11.sp, Color.White, Modifier.weight(1f))

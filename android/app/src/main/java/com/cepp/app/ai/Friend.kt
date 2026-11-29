@@ -62,7 +62,7 @@ fun City.prompt(question: String, history: List<Pair<Boolean, String>>, deepPlan
         knowHow.takeIf { it.isNotEmpty() }?.let { "Local know-how (verified, use it):\n" + it.joinToString("\n") },
         if (deepPlan) "Key Offline Safety Tips: ${offlineTips.joinToString(" ")}" else null,
         "Relevant Spots:\n$spots",
-        extra?.let { "\n--- THE TRAVELER'S LIST ---\n$it" },
+        extra?.let { "\n--- THE TRAVELER'S LIST (plan every item not marked already done) ---\n$it" },
         history.takeLast(2).takeIf { it.isNotEmpty() }?.let { turns ->
             "\n--- RECENT CHAT ---\n" + turns.joinToString("\n") { (user, text) -> "${if (user) "User" else "Cepp"}: ${text.take(140)}" }
         },
