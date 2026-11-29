@@ -1,0 +1,18 @@
+name: Cepp
+options:
+  bundleIdPrefix: com.cepp
+  deploymentTarget:
+    iOS: "26.0"
+targets:
+  Cepp:
+    type: application
+    platform: iOS
+    sources: [Cepp]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.cepp.app
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        GENERATE_INFOPLIST_FILE: true
+        INFOPLIST_KEY_UILaunchScreen_Generation: true
+        TARGETED_DEVICE_FAMILY: "1"
