@@ -85,7 +85,7 @@ Cepp solves this with a modern **Hybrid AI architecture** powered by **Firebase 
 | **Frontend Framework** | React 19, TypeScript 5.7, Vite 6, Tailwind CSS v4 |
 | **Hybrid AI Engine** | **Firebase AI Logic SDK v12.6.0** (`@firebase/ai-logic`) |
 | **Cloud Models** | Google Gemini 3.5 Flash (`gemini-3.5-flash`), Gemini 3.5 Flash-Lite (`gemini-3.5-flash-lite`) |
-| **On-Device Model** | Built-in Chrome Gemini Nano via Web Prompt API (`window.ai.languageModel`) |
+| **On-Device Model** | Gemini Nano 4 built into Chrome (Prompt API), called through Firebase AI Logic hybrid inference |
 | **Security & Integrity** | **Firebase App Check** with reCAPTCHA Enterprise (`ReCaptchaEnterpriseProvider`) |
 | **Offline Storage** | HTML5 IndexedDB via `idb` v8, Service Worker via `vite-plugin-pwa` |
 | **Mapping & Geospatial**| Leaflet 1.9 + OpenStreetMap tiles, Haversine Bearing & Distance Math engine |
@@ -158,7 +158,7 @@ const model = getGenerativeModel(aiLogic, {
 ```
 
 ### Automatic Fallback Hierarchy:
-1. **Desktop Chrome (Chrome 139+ with Gemini Nano):** Runs entirely on CPU/GPU via Chrome Prompt API.
+1. **Desktop Chrome with Gemini Nano 4** (`chrome://flags` → "Gemma 4 for Built-in AI"): runs entirely on-device via the Chrome Prompt API.
 2. **Online Mobile / Non-Nano Browsers:** Automatically routed by Firebase AI Logic to Cloud Gemini 3.5 Flash-Lite.
 3. **Offline Mobile (Dead-Zone):** Handled by Cepp's localized IndexedDB heuristic engine with zero errors.
 

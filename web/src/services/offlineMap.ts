@@ -59,21 +59,26 @@ export async function downloadCityMap(url: string, onProgress: (pct: number) => 
   onProgress(100);
 }
 
-/** Returns a `pmtiles://` source URL backed by the locally saved file, or null if not saved. */
-export async function localPmtilesUrl(url: string): Promise<string | null> {
-  const p = ensureProtocol();
+/** The saved city map file, readable with no network; null if it was never saved. */
+export async function openSavedMap(url: string): Promise<PMTiles | null> {
   try {
     const c = await caches.open(CACHE);
     const hit = await c.match(url);
     if (!hit) return null;
     const blob = await hit.blob();
-    const name = url.split('/').pop() || 'city.pmtiles';
-    const tiles = new PMTiles(new FileSource(new File([blob], name)));
-    p.add(tiles);
-    return `pmtiles://${tiles.source.getKey()}`;
+    return new PMTiles(new FileSource(new File([blob], url.split('/').pop() || 'city.pmtiles')));
   } catch {
     return null;
   }
+}
+
+/** Returns a `pmtiles://` source URL backed by the locally saved file, or null if not saved. */
+export async function localPmtilesUrl(url: string): Promise<string | null> {
+  const p = ensureProtocol();
+  const tiles = await openSavedMap(url);
+  if (!tiles) return null;
+  p.add(tiles);
+  return `pmtiles://${tiles.source.getKey()}`;
 }
 
 // ---------- shared React hook: one download state for Home + Map ----------

@@ -42,7 +42,7 @@ function computeWrap(pack: FieldPack, items: TripItem[], done: Record<string, nu
   const last = checked.length ? done[checked[checked.length - 1].id] : Date.now();
   const days = Math.max(1, Math.round((last - first) / 86400000) + 1);
   const deepest = places.some((p) => p.landmarkId === 'derinkuyu') ? 85 : places.some((p) => p.landmarkId === 'kaymakli') ? 40 : 0;
-  return { checked, places, acts, km, days, deepest, persona: PERSONA[top] ?? PERSONA.valley, cover: places[0]?.image ?? '/images/cappadocia-cover.jpg' };
+  return { checked, places, acts, km, days, deepest, persona: PERSONA[top] ?? PERSONA.valley, cover: places[0]?.image ?? pack.cover ?? '/images/cappadocia-cover.jpg' };
 }
 
 type Wrap = ReturnType<typeof computeWrap>;
@@ -68,7 +68,7 @@ async function renderCard(pack: FieldPack, w: Wrap): Promise<Blob> {
 
   // painted cover, top 55%
   try {
-    const img = await loadImg('/images/cappadocia-cover.jpg');
+    const img = await loadImg(pack.cover ?? '/images/cappadocia-cover.jpg');
     const h = 1060;
     const scale = Math.max(1080 / img.width, h / img.height);
     g.drawImage(img, (1080 - img.width * scale) / 2, (h - img.height * scale) / 2, img.width * scale, img.height * scale);

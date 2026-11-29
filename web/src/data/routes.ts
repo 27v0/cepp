@@ -13,16 +13,17 @@ export const ROUTE_THEMES: RouteTheme[] = [
   {
     id: 'taste',
     title: 'Taste tour',
-    blurb: 'Clay-pot stews, cave wine and village kitchens.',
+    blurb: 'Where the locals eat, and what they eat.',
     code: 'TST',
     pick: (l) => l.category === 'food',
   },
   {
     id: 'history',
     title: 'Ancient & sacred',
-    blurb: 'Underground cities, frescoed churches, hermit chimneys.',
+    blurb: 'Old stones, sacred places and the stories behind them.',
     code: 'HIS',
-    pick: (l) => l.category === 'heritage' || l.category === 'underground',
+    // visitor centres and base towns are 'heritage' for the map pin, not history stops
+    pick: (l) => (l.category === 'heritage' || l.category === 'underground') && !l.tags.some((t) => t === 'start' || t === 'town'),
   },
   {
     id: 'popular',

@@ -300,6 +300,8 @@ export default function App() {
             detectedCity={detectedCity}
             isGeneratingCity={isGeneratingCity}
             onDownloadDetectedCity={handleDownloadDetectedCity}
+            packs={packs}
+            onSelectPack={setActivePackId}
           />
         )}
 

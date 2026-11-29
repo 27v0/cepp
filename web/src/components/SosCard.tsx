@@ -1,8 +1,11 @@
-import { useMemo, useState } from 'react';
-import { Check, Copy, Phone, Volume2, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Check, Copy, Phone, Sparkles, Volume2, X } from 'lucide-react';
 import type { FieldPack } from '../types/cepp';
 import { bearingDeg, compassWord, formatDistance, haversineKm, packCenter, useUserLocation } from '../utils/geo';
 import { nearestHelp } from './HelpNearby';
+import { describeLocationHybrid, sosFacts, TR_DIRS } from '../services/sosDescribe';
+import { mapFacts } from '../services/mapLocate';
+import type { InferenceOrigin } from '../types/cepp';
 
 interface SosCardProps {
   pack: FieldPack;
@@ -10,13 +13,17 @@ interface SosCardProps {
   onClose: () => void;
 }
 
-// Local-language direction words. Template-based on purpose: in an emergency we never
-// let a model improvise a location sentence.
+// Template line: always shown, and the fallback whenever the AI description fails its fact check.
 const LOCAL_DIRECTIONS: Record<string, { dirs: string[]; template: (place: string, dist: string, dir: string) => string; lang: string }> = {
   Turkish: {
     lang: 'tr-TR',
-    dirs: ['kuzeyi', 'kuzeydoğusu', 'doğusu', 'güneydoğusu', 'güneyi', 'güneybatısı', 'batısı', 'kuzeybatısı'],
+    dirs: TR_DIRS,
     template: (place, dist, dir) => `Acil durum. Bulunduğum yer: ${place}, yaklaşık ${dist} ${dir}.`,
+  },
+  Arabic: {
+    lang: 'ar-JO',
+    dirs: ['شمال', 'شمال شرق', 'شرق', 'جنوب شرق', 'جنوب', 'جنوب غرب', 'غرب', 'شمال غرب'],
+    template: (place, dist, dir) => `حالة طارئة. أنا على بعد حوالي ${dist.replace(' km', ' كم').replace(' m', ' م')} ${dir} ${place}.`,
   },
 };
 
@@ -50,6 +57,36 @@ export function SosCard({ pack, open, onClose }: SosCardProps) {
     return { landmark: best, km: bestKm, deg };
   }, [loc, pack.landmarks]);
 
+  // One AI description per opening, from the first GPS fix; the template stays as the fallback.
+  const [ai, setAi] = useState<{ text: string; src: InferenceOrigin } | 'working' | null>(null);
+  const [mapLine, setMapLine] = useState<string | null>(null);
+  const hasFix = loc.status === 'ok';
+  useEffect(() => {
+    if (!open) {
+      setMapLine(null);
+      return setAi(null);
+    }
+    if (!hasFix || loc.status !== 'ok') return;
+    let live = true;
+    setAi('working');
+    const { coords, accuracy } = loc;
+    mapFacts(pack.mapFile, coords)
+      .then((m) => {
+        const facts = sosFacts(pack, coords, accuracy, m);
+        if (live) setMapLine(facts.template);
+        return describeLocationHybrid(pack, facts);
+      })
+      .then((r) => live && setAi({ text: r.text, src: r.inferenceSource }))
+      .catch((e) => {
+        console.warn('[Cepp] SOS description fell back to template:', e);
+        if (live) setAi(null);
+      });
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run on first fix only, not on every GPS tick
+  }, [open, hasFix, pack]);
+
   const hospital = useMemo(
     () => nearestHelp(pack, loc.status === 'ok' ? loc.coords : packCenter(pack), ['hospital']),
     [pack, loc]
@@ -66,16 +103,17 @@ export function SosCard({ pack, open, onClose }: SosCardProps) {
 
   const local = LOCAL_DIRECTIONS[pack.localLanguage];
   const localLine =
-    fix && local
+    mapLine ??
+    (fix && local
       ? local.template(fix.landmark.localName, formatDistance(fix.km).replace('.', ','), local.dirs[Math.round(fix.deg / 45) % 8])
-      : null;
+      : null);
 
   const smsText = [
     'SOS — I need help.',
     englishLine,
     coordsText ? `GPS: ${coordsText}` : null,
     coordsText ? `https://maps.google.com/?q=${coordsText.replace(' ', '')}` : null,
-    localLine,
+    ai && ai !== 'working' ? ai.text : localLine,
   ]
     .filter(Boolean)
     .join('\n');
@@ -177,6 +215,28 @@ export function SosCard({ pack, open, onClose }: SosCardProps) {
 
         <section className="mt-4 rounded-[22px] bg-white/10 p-5">
           <div className="font-label text-[10px] text-white/75">How to describe where you are</div>
+          {ai === 'working' && (
+            <p className="font-label mt-3 text-[10px] text-white/75">Writing directions from the map…</p>
+          )}
+          {ai && ai !== 'working' && local && (
+            <div className="mt-3 rounded-[18px] bg-white p-4 text-[var(--ink)]">
+              <div className="font-label flex items-center gap-1.5 text-[10px] text-[var(--red-deep)]">
+                <Sparkles className="h-3 w-3" />
+                {ai.src === 'on_device' ? 'Gemini Nano · on this phone · location never sent' : 'Gemini · cloud'} · checked against map data
+              </div>
+              <div className="mt-2 flex items-start justify-between gap-3">
+                <p className="text-lg font-semibold leading-snug">“{ai.text}”</p>
+                <button
+                  type="button"
+                  onClick={() => speak(ai.text, local.lang)}
+                  aria-label={`Read ${pack.localLanguage} directions aloud`}
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--red)] text-white"
+                >
+                  <Volume2 className="h-5 w-5" />
+                </button>
+              </div>
+            </div>
+          )}
           {englishLine ? (
             <div className="mt-3 space-y-3">
               <div className="flex items-start justify-between gap-3">

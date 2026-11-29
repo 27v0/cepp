@@ -3,7 +3,7 @@
 > **cepp** `/tʃep/` *(noun: Turkish **cep** "pocket" + **app** — pronounced like "app" with a "c")*
 > Born in Cappadocia’s valleys and underground cities where cell signal disappears.
 
-Built for the **#BuildHybridAI (Firebase AI Logic Hackathon 2026)** using **Firebase AI Logic Hybrid Inference**, **Chrome Gemini Nano (On-Device)**, **Cloud Gemini 2.5 Flash**, **Firebase App Check**, and offline-first **PWA + IndexedDB**.
+Built for the **#BuildHybridAI (Firebase AI Logic Hackathon 2026)** using **Firebase AI Logic Hybrid Inference**, **Gemini Nano 4 in Chrome (On-Device)**, **Cloud Gemini 3.5 Flash / Flash-Lite**, **Firebase App Check**, and offline-first **PWA + IndexedDB**.
 
 ## Why Hybrid AI?
 
@@ -29,7 +29,11 @@ npm run dev
 3. Enable **Firebase App Check** for your Web App:
    - For local development / hackathon demo, keep `VITE_FIREBASE_APPCHECK_DEBUG=true` in `web/.env`, open the browser DevTools console to copy the generated debug token, and register it under **App Check → Apps → Manage debug tokens**.
    - Never commit `.env` or debug tokens to version control.
-4. For on-device inference on Desktop Chrome (139+), ensure Chrome's built-in Gemini Nano Prompt API is enabled. On browsers/devices without Gemini Nano, Firebase AI Logic automatically falls back to Cloud Gemini.
+4. For on-device inference in desktop Chrome, open `chrome://flags`, enable **"Gemma 4 for Built-in AI"** (Gemini Nano 4 via the Prompt API) and restart Chrome. On browsers/devices without Gemini Nano 4, Firebase AI Logic falls back to the cloud model.
+
+## How Firebase AI Logic is used
+
+All AI inference goes through Firebase AI Logic (`firebase/ai`), called at runtime in [`web/src/services/hybridAI.ts`](web/src/services/hybridAI.ts) and [`web/src/services/sosDescribe.ts`](web/src/services/sosDescribe.ts). Each feature picks its own inference mode (`PREFER_ON_DEVICE`, `ONLY_ON_DEVICE`, `ONLY_IN_CLOUD`): on-device Gemini Nano 4 where privacy or no signal matters, cloud `gemini-3.5-flash` / `gemini-3.5-flash-lite` for heavier work. Firebase App Check protects every call.
 
 ## License
 

@@ -1,6 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type { FieldPack, GuideMessage, JournalEntry } from '../types/cepp';
-import { CAPPADOCIA_PACK } from '../data/cappadociaPack';
+import { BUILTIN_PACKS } from '../data/packs';
 
 interface CeppDB extends DBSchema {
   packs: {
@@ -44,14 +44,14 @@ function getDb(): Promise<IDBPDatabase<CeppDB>> {
 
 export async function ensureSeedPack(): Promise<FieldPack[]> {
   const db = await getDb();
-  // Always refresh the built-in pack so app updates ship new content
-  await db.put('packs', CAPPADOCIA_PACK);
+  // Always refresh the built-in packs so app updates ship new content
+  for (const p of BUILTIN_PACKS) await db.put('packs', p);
   const all = await db.getAll('packs');
-  return all.sort((a, b) => {
-    if (a.id === CAPPADOCIA_PACK.id) return -1;
-    if (b.id === CAPPADOCIA_PACK.id) return 1;
-    return b.createdAt - a.createdAt;
-  });
+  const rank = (p: FieldPack) => {
+    const i = BUILTIN_PACKS.findIndex((b) => b.id === p.id);
+    return i < 0 ? BUILTIN_PACKS.length : i;
+  };
+  return all.sort((a, b) => rank(a) - rank(b) || b.createdAt - a.createdAt);
 }
 
 export async function savePack(pack: FieldPack): Promise<void> {
@@ -60,7 +60,7 @@ export async function savePack(pack: FieldPack): Promise<void> {
 }
 
 export async function deletePack(packId: string): Promise<void> {
-  if (packId === CAPPADOCIA_PACK.id) return;
+  if (BUILTIN_PACKS.some((p) => p.id === packId)) return;
   const db = await getDb();
   await db.delete('packs', packId);
 }

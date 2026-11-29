@@ -133,6 +133,7 @@ export function parseCityMarkdown(raw: string): FieldPack {
     emergencyNumber: meta.emergency,
     currency: meta.currency,
     mapFile: meta.map,
+    cover: meta.cover,
     checkedAt: meta.checked,
     offlineTips: bullets(sections['Field tips']),
     friendVoice: (sections["Friend's voice"] ?? '').trim().replace(/\s*\n\s*/g, ' '),

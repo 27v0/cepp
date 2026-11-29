@@ -101,6 +101,8 @@ export interface FieldPack {
   checkedAt?: string;
   /** Open-source offline vector map (PMTiles) for this city */
   mapFile?: string;
+  /** Hero image for this city */
+  cover?: string;
   createdAt: number;
   source: 'built-in' | 'cloud-generated';
 }
