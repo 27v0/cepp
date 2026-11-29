@@ -74,7 +74,7 @@ struct HomeView: View {
                     .accessibilityAddTraits(.isButton)
                     .accessibilityAction(.default, onSos)
 
-                label(model.here == null ? "Places" : "Nearest first").frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
+                label(model.here == nil ? "Places" : "Nearest first").frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
                 ForEach(places) { place in
                     Button { model.send("Tell me the story of \(place.name) (\(place.localName)) and what I should watch out for on-site.") } label: {
                         HStack(spacing: 12) {
