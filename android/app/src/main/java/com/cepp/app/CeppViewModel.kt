@@ -10,6 +10,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.cepp.app.ai.Origin
 import com.cepp.app.ai.askFriend
+import com.cepp.app.ai.prepareOnDevice
 import com.cepp.app.data.City
 import com.cepp.app.data.CityList
 import com.cepp.app.data.parseCity
@@ -34,6 +35,13 @@ class CeppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var draft by mutableStateOf("")
     private var job: Job? = null
+
+    var deviceAi by mutableStateOf<String?>(null)
+        private set
+
+    init {
+        viewModelScope.launch { prepareOnDevice { deviceAi = it } }
+    }
 
     fun send(question: String, deepPlan: Boolean = false, extra: String? = null) {
         val text = question.trim()

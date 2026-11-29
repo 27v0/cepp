@@ -7,6 +7,7 @@ import com.google.firebase.Firebase
 import com.google.firebase.ai.InferenceMode
 import com.google.firebase.ai.InferenceSource
 import com.google.firebase.ai.OnDeviceConfig
+import com.google.firebase.ai.OnDeviceModelStatus
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.GenerativeBackend
 import com.google.firebase.ai.type.PublicPreviewAPI
@@ -82,6 +83,41 @@ fun City.fileAnswer(question: String): String {
 }
 
 @OptIn(PublicPreviewAPI::class)
+private fun model(deepPlan: Boolean) = Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
+    modelName = if (deepPlan) "gemini-3.5-flash" else "gemini-3.5-flash-lite",
+    // Gemini Nano where the phone has it, cloud everywhere else; deep plans always use the cloud
+    onDeviceConfig = OnDeviceConfig(mode = if (deepPlan) InferenceMode.ONLY_IN_CLOUD else InferenceMode.PREFER_ON_DEVICE),
+)
+
+/** Checks Gemini Nano at startup and downloads it in the background; reports a short status line. */
+@OptIn(PublicPreviewAPI::class)
+suspend fun prepareOnDevice(report: (String?) -> Unit) {
+    try {
+        val device = model(deepPlan = false).onDeviceExtension ?: return
+        var status = device.checkStatus()
+        Log.i("Cepp", "On-device model status: $status")
+        if (status == OnDeviceModelStatus.DOWNLOADABLE) {
+            report("Downloading on-device AI…")
+            device.download().collect { Log.i("Cepp", "On-device download: ${it.javaClass.simpleName}") }
+            status = device.checkStatus()
+        }
+        // DOWNLOADING started elsewhere: the next launch picks it up
+        if (status == OnDeviceModelStatus.AVAILABLE) {
+            val name = device.getModelName()
+            Log.i("Cepp", "On-device model ready: $name")
+            report("On-device ready · $name")
+        } else {
+            report(null)
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w("Cepp", "On-device model not usable", e)
+        report(null)
+    }
+}
+
+@OptIn(PublicPreviewAPI::class)
 suspend fun askFriend(
     city: City,
     question: String,
@@ -90,15 +126,8 @@ suspend fun askFriend(
     extra: String? = null,
 ): Answer {
     try {
-        val model = Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
-            modelName = if (deepPlan) "gemini-3.5-flash" else "gemini-3.5-flash-lite",
-            // Gemini Nano where the phone has it, cloud everywhere else; deep plans always use the cloud
-            onDeviceConfig = OnDeviceConfig(
-                mode = if (deepPlan) InferenceMode.ONLY_IN_CLOUD else InferenceMode.PREFER_ON_DEVICE,
-            ),
-        )
         val response = withTimeoutOrNull(if (deepPlan || extra != null) 45_000L else 20_000L) {
-            model.generateContent(city.prompt(question, history, deepPlan, extra))
+            model(deepPlan).generateContent(city.prompt(question, history, deepPlan, extra))
         }
         val text = response?.text
         if (!text.isNullOrBlank()) {

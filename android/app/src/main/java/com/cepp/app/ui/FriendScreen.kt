@@ -68,7 +68,8 @@ fun FriendScreen(vm: CeppViewModel, onClose: () -> Unit) {
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("Your friend in ${vm.city.name}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 val last = vm.messages.lastOrNull { !it.fromUser }?.origin
-                OriginMeta(last ?: Origin.CLOUD, last?.label ?: "Cloud · on-device when available")
+                val device = vm.deviceAi
+                OriginMeta(last ?: if (device?.startsWith("On-device") == true) Origin.ON_DEVICE else Origin.CLOUD, last?.label ?: device ?: "Cloud")
             }
             if (vm.messages.isEmpty()) Spacer(Modifier.size(44.dp))
             else RoundButton(R.drawable.ic_square_pen, "New conversation", onClick = vm::newChat)
