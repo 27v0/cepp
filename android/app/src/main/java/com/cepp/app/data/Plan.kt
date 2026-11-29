@@ -45,3 +45,52 @@ fun City.placesIn(text: String): List<Place> {
         keys.map { t.indexOf(it.lowercase()) }.filter { it >= 0 }.minOrNull()?.let { p to it }
     }.sortedBy { it.second }.map { it.first }
 }
+
+// "Plan my day": a route from the city file and the answers. No AI, so it works offline and invents nothing.
+
+data class DayPrefs(val hours: Int = 5, val startHour: Int = 9, val likes: Set<String> = emptySet(), val easy: Boolean = false)
+
+data class DayStop(val place: Place, val arrive: Int, val stay: Int, val drive: Int)
+
+val dayLikes = listOf("History", "Views", "Walks", "Food")
+
+private fun Place.matches(like: String) = when (like) {
+    "History" -> category == "heritage" || category == "underground" || "history" in tags
+    "Views" -> category == "viewpoint" || "viewpoint" in tags || "panorama" in tags || "sunset" in tags
+    "Walks" -> category == "trail" || category == "valley" || "hiking" in tags
+    else -> category == "food"
+}
+
+/** "1.5–2 hours" -> 105 minutes (middle of the range); an hour when unreadable. */
+fun stayMinutes(duration: String): Int {
+    val n = Regex("\\d+(\\.\\d+)?").findAll(duration).map { it.value.toDouble() }.toList()
+    return if (n.isEmpty()) 60 else (n.average() * if ("min" in duration) 1 else 60).toInt()
+}
+
+/** Times are minutes since midnight. Greedy: best liking per minute spent, until the hours run out. */
+fun City.dayRoute(prefs: DayPrefs, here: LatLng?, legs: Map<String, Leg>): List<DayStop> {
+    var from = here?.takeIf { distanceKm(it, center) < 80 } ?: center
+    var last: Place? = null
+    var clock = prefs.startHour * 60
+    val end = clock + prefs.hours * 60
+    val out = mutableListOf<DayStop>()
+    val left = places.filter { !(prefs.easy && ("hiking" in it.tags || it.category == "trail")) }.toMutableList()
+    while (true) {
+        fun drive(p: Place) = last?.let { a -> (legs["${a.id}|${p.id}"] ?: legs["${p.id}|${a.id}"])?.min }
+            ?: Math.round(distanceKm(from, p.coords) * 1.5).toInt() // ~40 km/h on winding roads
+        val next = left.filter { p ->
+            clock + drive(p) + stayMinutes(p.duration) <= end &&
+                !("evening" in p.tags && clock < 16 * 60) &&
+                !(p.category == "food" && out.any { it.place.category == "food" })
+        }.maxByOrNull { p ->
+            val liking = 1 + 3 * prefs.likes.count { p.matches(it) }
+            liking.toDouble() / (30 + drive(p) + stayMinutes(p.duration) / 3)
+        } ?: return out
+        val d = drive(next)
+        out.add(DayStop(next, clock + d, stayMinutes(next.duration), d))
+        clock += d + stayMinutes(next.duration)
+        left.remove(next)
+        last = next
+        from = next.coords
+    }
+}

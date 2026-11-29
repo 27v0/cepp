@@ -2,5 +2,5 @@
     <style name="Theme.Cepp" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/paper</item>
     </style>
-    <color name="paper">#EDECE7</color>
+    <color name="paper">#E6E4DE</color>
 </resources>

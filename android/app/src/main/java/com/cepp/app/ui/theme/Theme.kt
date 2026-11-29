@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.em
 import com.cepp.app.R
 
 // Mapped from the CSS variables in web/src/index.css
-val Paper = Color(0xFFEDECE7)
+val Paper = Color(0xFFE6E4DE)
 val Card = Color(0xFFF7F6F2)
 val Ink = Color(0xFF111111)
 val OnInk = Color(0xFFF2F1EC)

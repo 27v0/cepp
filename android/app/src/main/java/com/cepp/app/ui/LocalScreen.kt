@@ -1,11 +1,9 @@
 package com.cepp.app.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -17,7 +15,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.rotate
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.text.style.TextOverflow
+import com.cepp.app.data.parseForecast
+import com.cepp.app.data.parseRates
+import com.cepp.app.data.weatherWord
+import java.util.Locale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -51,12 +57,10 @@ private val topicLooks = listOf(
     "manners" to R.drawable.ic_coffee, "fall for" to R.drawable.ic_triangle_alert,
 )
 
-@Composable
-private fun Heading(eyebrow: String, title: String) {
-    Label(eyebrow, 10.sp)
-    Text(title, fontSize = 28.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp, bottom = 16.dp))
-}
+private enum class Sheet { FX, WEATHER, WEEK, NEWS }
 
+/** Glance first (weather, money, emergencies), then the know-how folded up by topic. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LocalScreen(vm: CeppViewModel, onSos: () -> Unit) {
     val city = vm.city
@@ -64,111 +68,135 @@ fun LocalScreen(vm: CeppViewModel, onSos: () -> Unit) {
     // refresh rates and forecast whenever the page is opened with signal
     LaunchedEffect(city.id) { vm.loadTools() }
     val origin = here ?: city.center
-    var active by rememberSaveable(city.id) { mutableIntStateOf(0) }
+    val context = LocalContext.current
+    var open by rememberSaveable(city.id) { mutableIntStateOf(-1) }
+    var sheet by remember { mutableStateOf<Sheet?>(null) }
     Column(
         Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 100.dp + dockBottomPadding()),
     ) {
-        Heading("What your friend would tell you", "Like a local")
+        Label(city.name, 10.sp)
+        Text("Like a local", fontFamily = InstrumentSerif, fontSize = 40.sp)
 
-        city.local.withIndex().chunked(2).forEach { row ->
-            Row(Modifier.padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { (i, section) ->
-                    val look = topicLooks.indexOfFirst { it.first in section.title.lowercase() }.coerceAtLeast(0)
-                    val shape = RoundedCornerShape(22.dp)
-                    Box(
-                        Modifier.weight(1f).height(104.dp)
-                            .then(if (i == active) Modifier.border(2.dp, Ink, shape).padding(4.dp) else Modifier)
-                            .clip(shape)
-                            .selectable(i == active, role = Role.Tab) { active = i },
-                    ) {
-                        TopicArt(look, Modifier.fillMaxSize())
-                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.6f))))
-                        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                            Box(Modifier.size(34.dp).background(Color.White.copy(alpha = 0.9f), CircleShape), Alignment.Center) {
-                                Icon(painterResource(topicLooks[look].second), null, Modifier.size(18.dp), tint = Ink)
-                            }
-                            Row(verticalAlignment = Alignment.Bottom) {
-                                Text(section.title, Modifier.weight(1f), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                Text("${section.items.size}", color = Color.White.copy(alpha = 0.8f), fontFamily = Doto, fontWeight = FontWeight.Black, fontSize = 13.sp)
-                            }
-                        }
-                    }
-                }
+        val forecast = remember(vm.forecast) { vm.forecast?.let { parseForecast(it.body) } }
+        val rates = remember(vm.rates) { vm.rates?.let { parseRates(it.body) }.orEmpty() }
+        val code = city.currencyCode
+        val base = if (code == "USD") "EUR" else "USD"
+        val one = rates[base]?.let { from -> rates[code]?.let { String.format(Locale.US, "%.1f", it / from) } }
+        Row(Modifier.padding(top = 12.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Glance("Weather", forecast?.let { "${it.now}°" } ?: "—", forecast?.let { weatherWord(it.code) } ?: "Connect once", Modifier.weight(1f)) { sheet = Sheet.WEATHER }
+            Glance("1 $base in $code", one ?: "—", if (one == null) "Connect once" else "Tap to convert", Modifier.weight(1f)) { sheet = Sheet.FX }
+        }
+
+        // The things you need in a hurry, one tap each
+        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Quick("SOS", R.drawable.ic_shield_alert, Modifier.weight(1f), Red, Color.White, onSos)
+            Quick("Call ${city.emergency.filter { it.isDigit() }.take(3).ifEmpty { "112" }}", R.drawable.ic_phone, Modifier.weight(1f), Ink, Color.White) {
+                context.dial(city.emergency.filter { it.isDigit() }.take(3).ifEmpty { "112" })
             }
         }
 
-        val section = city.local[active]
+        Label("Good to know", 10.sp, modifier = Modifier.padding(top = 28.dp, bottom = 10.dp))
         Column(Modifier.fillMaxWidth().panel()) {
-            section.items.forEachIndexed { i, item ->
+            city.local.forEachIndexed { i, section ->
                 if (i > 0) HorizontalDivider(color = Rule)
-                Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    val icon = itemIcons.firstOrNull { it.first.containsMatchIn(item.name) }?.second ?: R.drawable.ic_map_pinned
-                    Box(Modifier.size(40.dp).background(Paper, CircleShape), Alignment.Center) {
-                        Icon(painterResource(icon), null, Modifier.size(18.dp), tint = Ink)
+                val look = topicLooks.indexOfFirst { it.first in section.title.lowercase() }.coerceAtLeast(0)
+                val expanded = i == open
+                Row(
+                    Modifier.fillMaxWidth().clickable(onClickLabel = if (expanded) "Collapse" else "Expand") { open = if (expanded) -1 else i }.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    TopicArt(look, Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)))
+                    Column(Modifier.weight(1f)) {
+                        Text(section.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Text(section.items.joinToString(" · ") { it.name }, fontSize = 12.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    Column {
-                        if (item.name.isNotEmpty()) Text(item.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                        Text(item.text, fontSize = 14.sp, lineHeight = 21.sp, color = Color(0xFF4A4A47), modifier = Modifier.padding(top = 4.dp))
-                    }
+                    Icon(painterResource(R.drawable.ic_chevron_down), null, Modifier.size(18.dp).rotate(if (expanded) 180f else 0f), tint = Ink)
                 }
-            }
-            if ("getting around" in section.title.lowercase()) {
-                HorizontalDivider(color = Rule)
-                val stands = remember(city, origin) { city.taxiStands.sortedBy { distanceKm(origin, it.coords) }.take(3) }
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Taxi stands", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Label("OpenStreetMap · offline", 9.sp)
-                    stands.forEach { stand ->
-                        Row(Modifier.fillMaxWidth().background(Paper, RoundedCornerShape(16.dp)).padding(16.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(stand.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                Text(formatKm(distanceKm(origin, stand.coords)) + if (here == null) " from the centre" else " away", fontFamily = SpaceMono, fontSize = 11.sp, color = Muted)
+                if (expanded) {
+                    section.items.forEach { item ->
+                        Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            val icon = itemIcons.firstOrNull { it.first.containsMatchIn(item.name) }?.second ?: R.drawable.ic_map_pinned
+                            Icon(painterResource(icon), null, Modifier.padding(top = 2.dp).size(18.dp), tint = Red)
+                            Column {
+                                if (item.name.isNotEmpty()) Text(item.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                Text(item.text, fontSize = 14.sp, lineHeight = 21.sp, color = Color(0xFF4A4A47))
                             }
-                            Label("Walk up", 8.sp)
                         }
                     }
+                    if ("getting around" in section.title.lowercase()) {
+                        city.taxiStands.sortedBy { distanceKm(origin, it.coords) }.take(3).forEach { stand ->
+                            PlaceRow("Taxi stand · OpenStreetMap", stand.name, formatKm(distanceKm(origin, stand.coords)) + if (here == null) " from the centre" else " away", stand.phone) { context.dial(it) }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
                 }
             }
         }
 
-        Spacer(Modifier.height(40.dp))
-        Heading("Saved when online · readable offline", "Tools you'll actually use")
-        Tools(vm)
-
-        Spacer(Modifier.height(30.dp))
-        Heading("Works with zero signal", "Tools we hope you'll never need")
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Red).clickable(role = Role.Button, onClick = onSos).padding(24.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("SOS", fontFamily = Doto, fontWeight = FontWeight.Black, fontSize = 44.sp, color = Color.White)
-                Text("Emergency number, hospitals, and what to say to the operator.", color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp)
-            }
-            Icon(painterResource(R.drawable.ic_shield_alert), null, Modifier.size(36.dp), tint = Color.White)
-        }
-
-        val context = LocalContext.current
         val nearby = listOf("hospital" to "Hospital", "pharmacy" to "Pharmacy", "police" to "Police / Jandarma")
             .mapNotNull { (kind, label) -> city.nearestHelp(origin, kind)?.let { label to it } }
-        Column(Modifier.padding(top = 12.dp).fillMaxWidth().panel()) {
-            Label(if (here == null) "Closest to ${city.name} centre · OpenStreetMap" else "Closest to you · OpenStreetMap", 9.sp, modifier = Modifier.padding(20.dp, 12.dp))
-            nearby.forEach { (label, place) ->
-                HorizontalDivider(color = Rule)
-                Column(Modifier.padding(20.dp, 14.dp)) {
-                    Label(if (place.er) "$label · Emergency dept." else label, 9.sp, Red)
-                    Text(place.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Text(place.phone ?: "No number listed", fontFamily = SpaceMono, fontSize = 11.sp, color = Muted)
-                    Box(
-                        Modifier.padding(top = 10.dp).fillMaxWidth().height(44.dp).clip(CircleShape).background(Ink)
-                            .clickable(role = Role.Button) { context.dial(place.phone ?: "112") },
-                        Alignment.Center,
-                    ) {
-                        Text(if (place.phone != null) "Call" else "Call 112", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    }
+        if (nearby.isNotEmpty()) {
+            Label(if (here == null) "Help near the centre" else "Help near you", 10.sp, modifier = Modifier.padding(top = 28.dp, bottom = 10.dp))
+            Column(Modifier.fillMaxWidth().panel().padding(vertical = 6.dp)) {
+                nearby.forEach { (label, place) ->
+                    PlaceRow(if (place.er) "$label · Emergency dept." else label, place.name, formatKm(distanceKm(origin, place.coords)) + " · " + (place.phone ?: "no number, calls 112"), place.phone ?: "112") { context.dial(it) }
                 }
             }
         }
+
+        Label("What's on", 10.sp, modifier = Modifier.padding(top = 28.dp, bottom = 10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Quick("This week", R.drawable.ic_calendar_days, Modifier.weight(1f), Card, Ink) { sheet = Sheet.WEEK }
+            Quick("Local news", R.drawable.ic_list, Modifier.weight(1f), Card, Ink) { sheet = Sheet.NEWS }
+        }
+    }
+
+    sheet?.let { which ->
+        ModalBottomSheet({ sheet = null }, containerColor = Paper, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
+                when (which) {
+                    Sheet.FX -> CurrencyTool(vm)
+                    Sheet.WEATHER -> WeatherTool(vm)
+                    Sheet.WEEK -> BriefingTool(vm, false)
+                    Sheet.NEWS -> BriefingTool(vm, true)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Glance(label: String, value: String, note: String, modifier: Modifier, onClick: () -> Unit) {
+    Column(modifier.fillMaxHeight().panel().clickable(role = Role.Button, onClick = onClick).padding(16.dp)) {
+        Label(label, 9.sp)
+        Text(value, fontFamily = Doto, fontWeight = FontWeight.Black, fontSize = 36.sp, maxLines = 1)
+        Text(note, fontSize = 12.sp, color = Muted, maxLines = 1)
+    }
+}
+
+@Composable
+private fun Quick(text: String, icon: Int, modifier: Modifier, background: Color, content: Color, onClick: () -> Unit) {
+    Row(
+        modifier.height(56.dp).clip(RoundedCornerShape(20.dp)).background(background).clickable(role = Role.Button, onClick = onClick),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(icon), null, Modifier.size(18.dp), tint = content)
+        Text(text, color = content, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
+    }
+}
+
+/** A named spot with a call button when there is a number. */
+@Composable
+private fun PlaceRow(label: String, name: String, note: String, phone: String?, onCall: (String) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Label(label, 8.sp, Red)
+            Text(name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(note, fontFamily = SpaceMono, fontSize = 11.sp, color = Muted)
+        }
+        if (phone != null) RoundButton(R.drawable.ic_phone, "Call $name", Modifier.padding(start = 12.dp)) { onCall(phone) }
     }
 }

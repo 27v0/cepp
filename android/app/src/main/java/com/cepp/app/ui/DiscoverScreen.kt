@@ -2,7 +2,7 @@ package com.cepp.app.ui
 
 import android.os.SystemClock
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -28,7 +28,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -48,59 +47,55 @@ import com.cepp.app.ui.theme.*
 @Composable
 fun DiscoverScreen(city: City, here: LatLng?, onClose: () -> Unit, onMap: (Place) -> Unit, onAsk: (String) -> Unit, onFinish: (List<Place>) -> Unit) {
     val places = city.places.filter { it.image != null }
-    val pager = rememberPagerState { places.size + 1 }
+    val pager = rememberPagerState { places.size }
     // dwell time per place: the one they stare at is the one they want to ask about
     val dwell = remember { mutableMapOf<Int, Long>() }
+    var since by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    fun bank(page: Int) {
+        val now = SystemClock.elapsedRealtime()
+        dwell[page] = (dwell[page] ?: 0L) + now - since
+        since = now
+    }
     fun seen() = dwell.filterValues { it > 400 }.entries.sortedByDescending { it.value }.map { places[it.key] }
     LaunchedEffect(pager.settledPage) {
         val page = pager.settledPage
-        if (page == places.size) {
-            delay(700) // let the card land, then hand over
-            onFinish(seen())
-        } else {
-            val since = SystemClock.elapsedRealtime()
-            try {
-                awaitCancellation()
-            } finally {
-                dwell[page] = (dwell[page] ?: 0L) + SystemClock.elapsedRealtime() - since
-            }
+        since = SystemClock.elapsedRealtime()
+        try {
+            awaitCancellation()
+        } finally {
+            bank(page)
         }
     }
-    // Pulling down on the first reel returns home, mirroring the swipe up that opened it
+    // Pulling down on the first reel returns home; pushing up past the last one hands over to the chat
     val threshold = with(LocalDensity.current) { 90.dp.toPx() }
-    val pullDown = remember {
+    val finish by rememberUpdatedState {
+        bank(pager.currentPage)
+        onFinish(seen())
+    }
+    val edges = remember {
         object : NestedScrollConnection {
-            var pulled = 0f
+            var down = 0f
+            var up = 0f
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                if (source == NestedScrollSource.UserInput && pager.currentPage == 0) pulled += available.y.coerceAtLeast(0f)
+                if (source == NestedScrollSource.UserInput) {
+                    if (pager.currentPage == 0) down += available.y.coerceAtLeast(0f)
+                    if (pager.currentPage == places.lastIndex) up -= available.y.coerceAtMost(0f)
+                }
                 return Offset.Zero
             }
 
             override suspend fun onPreFling(available: Velocity): Velocity {
-                if (pulled > threshold) onClose()
-                pulled = 0f
+                if (down > threshold) onClose() else if (up > threshold) finish()
+                down = 0f
+                up = 0f
                 return Velocity.Zero
             }
         }
     }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        VerticalPager(pager, Modifier.nestedScroll(pullDown)) { page ->
-            if (page < places.size) {
-                Reel(places[page], here, page, places.size, { onMap(places[page]) }) {
-                    onAsk("Tell me the story of ${places[page].name} (${places[page].localName}) and what I should watch out for on-site.")
-                }
-            } else {
-                Column(
-                    Modifier.fillMaxSize().background(Paper).padding(32.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Text(
-                        "That's ${places.size} places. Tell me what you liked.",
-                        fontFamily = InstrumentSerif, fontSize = 34.sp, lineHeight = 37.sp, textAlign = TextAlign.Center,
-                    )
-                    Pill("Talk to Cepp", Ink, Color.White, Modifier.padding(top = 20.dp)) { onFinish(seen()) }
-                }
+        VerticalPager(pager, Modifier.nestedScroll(edges)) { page ->
+            Reel(places[page], here, page, places.size, { onMap(places[page]) }) {
+                onAsk("Tell me the story of ${places[page].name} (${places[page].localName}) and what I should watch out for on-site.")
             }
         }
         Row(
@@ -146,7 +141,7 @@ private fun Reel(place: Place, here: LatLng?, index: Int, total: Int, onMap: () 
                 Pill("Ask friend", Color.White.copy(alpha = 0.1f), Color.White, Modifier.weight(1f), onAsk)
             }
             Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(String.format(java.util.Locale.US, "%02d/%02d", index + 1, total), fontFamily = Doto, fontWeight = FontWeight.Black, fontSize = 13.sp, color = Color.White.copy(alpha = 0.6f))
+                Text(String.format(java.util.Locale.US, "%02d/%02d", index + 1, total) + if (index == total - 1) "  ↑ chat" else "", fontFamily = Doto, fontWeight = FontWeight.Black, fontSize = 13.sp, color = Color.White.copy(alpha = 0.6f))
                 Text(place.credit, Modifier.weight(1f).padding(start = 16.dp), fontSize = 9.sp, color = Color.White.copy(alpha = 0.55f), textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }

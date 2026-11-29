@@ -31,7 +31,6 @@ import com.cepp.app.R
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.ui.draw.alpha
 import com.cepp.app.data.CityList
 import com.cepp.app.data.PlanPrefs
 import com.cepp.app.data.parseForecast
@@ -50,7 +49,6 @@ fun TripScreen(vm: CeppViewModel, onClose: () -> Unit, onPlan: (question: String
     var picking by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
     var planning by remember { mutableStateOf(false) }
-    var wrapped by remember { mutableStateOf(false) }
     val notIn = vm.city.tripItems(CityList("", "", vm.pool.filter { it !in list.ids }))
 
     Column(Modifier.fillMaxSize().systemBarsPadding()) {
@@ -86,7 +84,8 @@ fun TripScreen(vm: CeppViewModel, onClose: () -> Unit, onPlan: (question: String
                 RoundButton(R.drawable.ic_close, "Close list", onClick = onClose)
             }
             FlowRow(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items.forEach { Box(Modifier.size(10.dp).background(if (it.key in vm.done) Red else Rule, CircleShape)) }
+                // fills from the start, whichever row was ticked
+                items.indices.forEach { Box(Modifier.size(10.dp).background(if (it < count) Red else Rule, CircleShape)) }
             }
             listOf("Things to do" to false, "Places to see" to true).forEach { (heading, places) ->
                 val group = items.filter { it.isPlace == places }
@@ -113,13 +112,14 @@ fun TripScreen(vm: CeppViewModel, onClose: () -> Unit, onPlan: (question: String
                 Icon(painterResource(R.drawable.ic_cepp), null, Modifier.size(20.dp), tint = Color.White)
                 Text("Plan it with Cepp", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
             }
-            val all = items.isNotEmpty() && count == items.size
-            Box(
-                Modifier.size(56.dp).alpha(if (count > 0) 1f else 0.4f).clip(CircleShape).background(if (all) Red else Card)
-                    .border(1.dp, if (all) Red else Rule, CircleShape).clickable(enabled = count > 0, role = Role.Button) { wrapped = true },
-                Alignment.Center,
+            // Wrapped (Wrapped.kt) is parked until its logic is rethought
+            Column(
+                Modifier.height(56.dp).panel(CircleShape).padding(horizontal = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
             ) {
-                Icon(painterResource(R.drawable.ic_sparkles), "Preview my wrap", Modifier.size(20.dp), tint = if (all) Color.White else Ink)
+                Icon(painterResource(R.drawable.ic_sparkles), null, Modifier.size(18.dp), tint = Muted)
+                Label("Coming soon", 7.sp)
             }
         }
     }
@@ -137,7 +137,6 @@ fun TripScreen(vm: CeppViewModel, onClose: () -> Unit, onPlan: (question: String
             )
         }
     }
-    if (wrapped) Wrapped(vm, items) { wrapped = false }
 }
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
@@ -191,10 +190,10 @@ private fun TripRow(item: TripItem, done: Boolean, onToggle: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(
-            Modifier.size(28.dp).background(if (done) Red else Color.Transparent, CircleShape).border(2.dp, if (done) Red else Ink, CircleShape),
+            Modifier.size(20.dp).background(if (done) Red else Color.Transparent, CircleShape).border(1.dp, if (done) Red else Muted, CircleShape),
             Alignment.Center,
         ) {
-            if (done) Icon(painterResource(R.drawable.ic_check), null, Modifier.size(16.dp), tint = Color.White)
+            if (done) Icon(painterResource(R.drawable.ic_check), null, Modifier.size(12.dp), tint = Color.White)
         }
         item.image?.let { AssetImage(it, Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)), maxWidthPx = 160) }
         Column(Modifier.weight(1f)) {

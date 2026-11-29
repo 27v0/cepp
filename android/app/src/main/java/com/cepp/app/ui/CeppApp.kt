@@ -4,7 +4,12 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import kotlin.math.abs
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.derivedStateOf
@@ -50,6 +55,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -85,29 +96,41 @@ fun CeppApp(vm: CeppViewModel) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route ?: HOME
-    val screen = entry?.arguments?.getString("name") ?: route
+    val pager = rememberPagerState { tabs.size }
+    val screen = entry?.arguments?.getString("name") ?: if (route == HOME) tabs[pager.currentPage].route else route
 
     // White status icons over the painted hero, dark ones on paper
     val view = LocalView.current
     SideEffect {
         val window = (view.context as Activity).window
         WindowCompat.getInsetsController(window, view).apply {
-            isAppearanceLightStatusBars = screen != HOME && screen != "Discover" && screen != "SOS"
+            isAppearanceLightStatusBars = screen != HOME && screen != "Discover" && screen != "SOS" && screen != "Cities"
             isAppearanceLightNavigationBars = true
         }
         // let the paper show behind 3-button navigation instead of the system's white scrim
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(Paper).dotGrid()) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Paper).logoPattern()) {
+        val scope = rememberCoroutineScope()
+        val open: (String) -> Unit = { name ->
+            val page = tabs.indexOfFirst { it.route == name }
+            if (page < 0) {
+                nav.open(name)
+            } else {
+                // slide between tabs; from a full-screen page just land there under its own transition
+                val onTabs = route == HOME
+                nav.popBackStack(HOME, inclusive = false)
+                scope.launch { if (onTabs) pager.animateScrollToPage(page, animationSpec = tween(320)) else pager.scrollToPage(page) }
+            }
+        }
         val ask: (String) -> Unit = { question ->
             vm.draft = question
-            nav.open("Friend")
+            open("Friend")
         }
-        val home: () -> Unit = { nav.popBackStack() }
+        val back: () -> Unit = { nav.popBackStack() }
         // The home doesn't scroll, so the first swipe up pulls the Discover feed in from below
         val pull = remember { Animatable(0f) }
-        val scope = rememberCoroutineScope()
         val height = constraints.maxHeight.toFloat()
         val threshold = with(LocalDensity.current) { 110.dp.toPx() }
         val swipe = remember(height) {
@@ -143,44 +166,69 @@ fun CeppApp(vm: CeppViewModel) {
                 }
             }
         }
-        NavHost(nav, startDestination = HOME) {
-            composable(HOME, exitTransition = { if (targetState.destination.route == "Discover") ExitTransition.None else fadeOut(tween(700)) }) {
-                Box(Modifier.nestedScroll(swipe)) { HomeScreen(vm, onOpen = { nav.open(it) }, onAsk = ask) }
-            }
-            composable("Map") { MapScreen(vm, ask) }
-            composable("Friend") {
-                FriendScreen(vm, home) { route ->
-                    vm.mapRoute = route
-                    nav.open("Map")
+        NavHost(
+            nav,
+            startDestination = HOME,
+            enterTransition = { slideInHorizontally(tween(320)) { it } },
+            exitTransition = { slideOutHorizontally(tween(320)) { -it } },
+            popEnterTransition = { slideInHorizontally(tween(320)) { -it } },
+            popExitTransition = { slideOutHorizontally(tween(320)) { it } },
+        ) {
+            composable(HOME, exitTransition = { if (targetState.destination.route == "Discover") ExitTransition.None else slideOutHorizontally(tween(320)) { -it } }) {
+                BackHandler(pager.currentPage != 0) { open(HOME) }
+                // The dock's tabs also swipe sideways; not from the map, which needs the drag to pan
+                HorizontalPager(pager, userScrollEnabled = tabs[pager.currentPage].route != "Map") { page ->
+                    when (tabs[page].route) {
+                        HOME -> Box(Modifier.nestedScroll(swipe)) { HomeScreen(vm, onOpen = open, onAsk = ask) }
+                        "Map" -> MapScreen(vm, ask)
+                        "Friend" -> FriendScreen(vm, { open(HOME) }, onPlanDay = { nav.open("Plan") }) { route ->
+                            vm.mapRoute = route
+                            open("Map")
+                        }
+                        "Talk" -> NavBarBacked { TalkScreen(vm) }
+                        else -> NavBarBacked { LocalScreen(vm) { nav.open("SOS") } }
+                    }
                 }
             }
-            composable("Talk") { TalkScreen(vm) }
-            composable("Local") { LocalScreen(vm) { nav.open("SOS") } }
+            composable("Cities") { CityScreen(vm, back) }
+            composable("Plan") {
+                PlanScreen(vm, onClose = back, onMap = { route ->
+                    vm.mapRoute = route
+                    open("Map")
+                }) { question, context ->
+                    open("Friend")
+                    vm.send(question, extra = context)
+                }
+            }
             composable("Discover", enterTransition = { EnterTransition.None }) {
-                DiscoverScreen(vm.city, vm.here, onClose = home, onAsk = ask, onMap = { place ->
+                DiscoverScreen(vm.city, vm.here, onClose = back, onAsk = ask, onMap = { place ->
                     vm.mapRoute = MapRoute(place.name, listOf(place))
-                    nav.open("Map")
+                    open("Map")
                 }) { seen ->
                     vm.openStarters(seen)
-                    nav.open("Friend")
+                    open("Friend")
                 }
             }
             composable("Trip") {
-                TripScreen(vm, onClose = home) { question, listText ->
-                    nav.open("Friend")
+                TripScreen(vm, onClose = back) { question, listText ->
+                    open("Friend")
                     vm.send(question, extra = listText)
                 }
             }
-            composable("SOS") { SosScreen(vm, home) }
-            composable("soon/{name}") { ComingNext(it.arguments?.getString("name").orEmpty(), home) }
+            composable("SOS") { SosScreen(vm, back) }
+            composable("soon/{name}") { ComingNext(it.arguments?.getString("name").orEmpty(), back) }
         }
-        // Keep scrolled content from showing through the system navigation buttons
-        if (screen == "Talk" || screen == "Local") {
-            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsBottomHeight(WindowInsets.navigationBars).background(Paper))
-        }
-        // Full-screen screens have no dock, as in the PWA
-        if (screen !in setOf("Friend", "Discover", "Trip", "SOS")) {
-            Dock(screen, onSelect = { nav.open(it) }, Modifier.align(Alignment.BottomCenter))
+        // Full-screen screens have no dock; between tabs it sinks away as the Cepp page slides in
+        val friend = tabs.indexOfFirst { it.route == "Friend" }
+        val resting = pager.settledPage == friend && pager.currentPage == friend && !pager.isScrollInProgress
+        if (route == HOME && !resting) {
+            val position = { pager.currentPage + pager.currentPageOffsetFraction }
+            Dock(
+                screen, position, onSelect = open,
+                Modifier.align(Alignment.BottomCenter).graphicsLayer {
+                    translationY = (1f - abs(position() - friend).coerceAtMost(1f)) * size.height * 1.5f
+                },
+            )
         }
         // Cover that follows the finger, drawn above the dock
         val first = vm.city.places.firstOrNull { it.image != null }?.image
@@ -195,30 +243,33 @@ fun CeppApp(vm: CeppViewModel) {
     }
 }
 
-private val built = setOf("Map", "Friend", "Talk", "Local", "Discover", "Trip", "SOS")
+private val built = setOf("Discover", "Trip", "SOS", "Plan", "Cities")
 
 private fun NavHostController.open(name: String) {
-    if (name == HOME) {
-        popBackStack(HOME, inclusive = false)
-    } else {
-        navigate(if (name in built) name else "soon/$name") {
-            popUpTo(HOME)
-            launchSingleTop = true
-        }
+    navigate(if (name in built) name else "soon/$name") {
+        popUpTo(HOME)
+        launchSingleTop = true
     }
 }
 
-/** Faint dot grid, like a device faceplate. */
-private fun Modifier.dotGrid() = drawBehind {
-    val step = 14.dp.toPx()
-    var y = step / 2
-    while (y < size.height) {
-        var x = step / 2
-        while (x < size.width) {
-            drawCircle(Ink.copy(alpha = 0.07f), radius = 1.dp.toPx(), center = Offset(x, y))
-            x += step
+/** Our mark, upright and faint, in rows that step sideways so it runs diagonally. */
+@Composable
+private fun Modifier.logoPattern(): Modifier {
+    val logo = painterResource(R.drawable.ic_cepp)
+    return drawBehind {
+        val mark = Size(32.dp.toPx(), 36.8.dp.toPx())
+        val dx = 80.dp.toPx()
+        val dy = 60.dp.toPx()
+        val tint = ColorFilter.tint(Ink)
+        var row = 0
+        while (row * dy < size.height) {
+            var x = (row * dx * 0.375f) % dx - dx
+            while (x < size.width) {
+                translate(x, row * dy) { with(logo) { draw(mark, alpha = 0.06f, colorFilter = tint) } }
+                x += dx
+            }
+            row++
         }
-        y += step
     }
 }
 
@@ -228,7 +279,7 @@ fun dockBottomPadding() =
     maxOf(WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 8.dp, 12.dp)
 
 @Composable
-private fun Dock(current: String, onSelect: (String) -> Unit, modifier: Modifier) {
+private fun Dock(current: String, position: () -> Float, onSelect: (String) -> Unit, modifier: Modifier) {
     Row(
         modifier
             .padding(start = 16.dp, end = 16.dp, bottom = dockBottomPadding())
@@ -236,18 +287,24 @@ private fun Dock(current: String, onSelect: (String) -> Unit, modifier: Modifier
             .fillMaxWidth()
             .shadow(12.dp, CircleShape)
             .background(Ink, CircleShape)
-            .padding(6.dp),
+            .padding(6.dp)
+            // one highlight that slides with the pages
+            .drawBehind {
+                val gap = 4.dp.toPx()
+                val width = (size.width - gap * (tabs.size - 1)) / tabs.size
+                drawRoundRect(Paper, Offset(position() * (width + gap), 0f), Size(width, size.height), CornerRadius(size.height / 2))
+            },
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        tabs.forEach { tab ->
+        tabs.forEachIndexed { i, tab ->
             val active = tab.route == current
-            val tint = if (active) Ink else Color.White.copy(alpha = 0.7f)
+            // colour follows the sliding highlight, so it never flips ahead of or behind it
+            val tint = lerp(Ink, Color.White.copy(alpha = 0.7f), abs(position() - i).coerceAtMost(1f))
             Column(
                 Modifier
                     .weight(1f)
                     .height(48.dp)
                     .clip(CircleShape)
-                    .background(if (active) Paper else Color.Transparent)
                     .selectable(selected = active, role = Role.Tab) { onSelect(tab.route) },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
@@ -259,9 +316,18 @@ private fun Dock(current: String, onSelect: (String) -> Unit, modifier: Modifier
     }
 }
 
+/** Keeps scrolled content from showing through the system navigation buttons. */
+@Composable
+private fun NavBarBacked(content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize()) {
+        content()
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsBottomHeight(WindowInsets.navigationBars).background(Paper))
+    }
+}
+
 @Composable
 private fun ComingNext(name: String, onBack: () -> Unit) {
-    Box(Modifier.fillMaxSize().background(Paper).dotGrid()) {
+    Box(Modifier.fillMaxSize().background(Paper).logoPattern()) {
         IconButton(onBack, Modifier.statusBarsPadding().padding(8.dp)) {
             Icon(painterResource(R.drawable.ic_close), contentDescription = "Back to Home", tint = Ink)
         }

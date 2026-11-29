@@ -2,12 +2,13 @@ package com.cepp.app.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -18,7 +19,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -56,8 +56,7 @@ private val defaultStarters = listOf(
 
 /** Full-screen chat: no dock, only the composer. */
 @Composable
-fun FriendScreen(vm: CeppViewModel, onClose: () -> Unit, onShowOnMap: (MapRoute) -> Unit) {
-    var planMode by rememberSaveable { mutableStateOf(false) }
+fun FriendScreen(vm: CeppViewModel, onClose: () -> Unit, onPlanDay: () -> Unit, onShowOnMap: (MapRoute) -> Unit) {
     val listState = rememberLazyListState()
     val fresh = vm.messages.isEmpty() || vm.starters != null
     LaunchedEffect(vm.messages.size, vm.thinking) {
@@ -79,7 +78,9 @@ fun FriendScreen(vm: CeppViewModel, onClose: () -> Unit, onShowOnMap: (MapRoute)
         }
 
         if (fresh) {
-            Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Bottom) {
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Bottom) {
+                PlanCard(onPlanDay)
+                Label("Or just ask", 9.sp, modifier = Modifier.padding(top = 20.dp, bottom = 10.dp))
                 (vm.starters ?: if (vm.city.id.startsWith("cappadocia")) defaultStarters else listOf("What should I see first in ${vm.city.name}?", "Where do locals eat in ${vm.city.name}?", "I have half a day, plan it for me")).chunked(2).forEach { pair ->
                     Row(
                         Modifier.padding(bottom = 8.dp).height(IntrinsicSize.Min),
@@ -89,7 +90,7 @@ fun FriendScreen(vm: CeppViewModel, onClose: () -> Unit, onShowOnMap: (MapRoute)
                             Text(
                                 q,
                                 Modifier.weight(1f).fillMaxHeight().panel(RoundedCornerShape(18.dp))
-                                    .clickable { vm.send(q, planMode) }.padding(horizontal = 14.dp, vertical = 12.dp),
+                                    .clickable { vm.send(q) }.padding(horizontal = 14.dp, vertical = 12.dp),
                                 fontSize = 13.sp,
                                 lineHeight = 18.sp,
                                 fontWeight = FontWeight.Medium,
@@ -113,14 +114,25 @@ fun FriendScreen(vm: CeppViewModel, onClose: () -> Unit, onShowOnMap: (MapRoute)
             }
         }
 
+        if (!fresh) {
+            Row(
+                Modifier.padding(top = 4.dp).height(36.dp).panel(CircleShape).clickable(role = Role.Button, onClick = onPlanDay).padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(painterResource(R.drawable.ic_calendar_days), null, Modifier.size(14.dp), tint = Red)
+                Text("Plan my day", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
         // Composer
         val canSend = vm.draft.isNotBlank() && !vm.thinking
-        Column(
+        Row(
             Modifier
                 .padding(top = 8.dp, bottom = 14.dp)
                 .shadow(8.dp, RoundedCornerShape(26.dp))
                 .panel(RoundedCornerShape(26.dp))
-                .padding(8.dp),
+                .padding(6.dp),
+            verticalAlignment = Alignment.Bottom,
         ) {
             BasicTextField(
                 value = vm.draft,
@@ -128,43 +140,45 @@ fun FriendScreen(vm: CeppViewModel, onClose: () -> Unit, onShowOnMap: (MapRoute)
                 textStyle = LocalTextStyle.current.copy(fontSize = 16.sp, color = Ink),
                 maxLines = 5,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { vm.send(vm.draft, planMode) }),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+                keyboardActions = KeyboardActions(onSend = { vm.send(vm.draft) }),
+                modifier = Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 8.dp),
                 decorationBox = { field ->
                     if (vm.draft.isEmpty()) {
-                        Text(if (planMode) "Plan my day around…" else "Ask about ${vm.city.name}…", color = Muted, fontSize = 16.sp)
+                        Text("Ask about ${vm.city.name}…", color = Muted, fontSize = 16.sp)
                     }
                     field()
                 },
             )
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                val tint = if (planMode) Color.White else Muted
-                Row(
-                    Modifier
-                        .height(36.dp)
-                        .clip(CircleShape)
-                        .background(if (planMode) Red else Color.Transparent)
-                        .border(1.dp, if (planMode) Red else Rule, CircleShape)
-                        .toggleable(planMode, role = Role.Switch) { planMode = it }
-                        .padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Icon(painterResource(R.drawable.ic_calendar_days), null, Modifier.size(14.dp), tint = tint)
-                    Label("Plan my day", 9.sp, tint)
-                }
                 Box(
                     Modifier
                         .size(40.dp)
                         .alpha(if (canSend) 1f else 0.25f)
                         .clip(CircleShape)
                         .background(Ink)
-                        .clickable(enabled = canSend, role = Role.Button) { vm.send(vm.draft, planMode) },
+                        .clickable(enabled = canSend, role = Role.Button) { vm.send(vm.draft) },
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(painterResource(R.drawable.ic_arrow_up), "Send", Modifier.size(20.dp), tint = Color.White)
                 }
-            }
+        }
+    }
+}
+
+/** The way into the step-by-step planner: its own feature, not a chat mode. */
+@Composable
+private fun PlanCard(onClick: () -> Unit) {
+    Row(
+        Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Ink)
+            .clickable(role = Role.Button, onClick = onClick).padding(22.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Label("4 quick questions · works offline", 9.sp, Color.White.copy(alpha = 0.6f))
+            Text("Plan my day", fontFamily = InstrumentSerif, fontSize = 34.sp, color = Color.White, modifier = Modifier.padding(top = 6.dp))
+            Text("A route with stops, times and drives, made for you.", fontSize = 13.sp, lineHeight = 18.sp, color = Color.White.copy(alpha = 0.7f))
+        }
+        Box(Modifier.padding(start = 12.dp).size(48.dp).background(Red, CircleShape), Alignment.Center) {
+            Icon(painterResource(R.drawable.ic_arrow_up_right), null, Modifier.size(22.dp), tint = Color.White)
         }
     }
 }

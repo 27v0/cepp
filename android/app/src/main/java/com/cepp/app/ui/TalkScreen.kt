@@ -99,11 +99,20 @@ fun TalkScreen(vm: CeppViewModel) {
                 Label("Works with zero signal", 10.sp)
                 Text("Phrasebook", fontSize = 28.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
                 city.phrases.forEach { phrase ->
-                    Column(Modifier.padding(bottom = 10.dp).fillMaxWidth().panel().clickable(onClickLabel = "Read aloud") { speak(phrase.local, localLocale) }.padding(18.dp)) {
+                    Row(
+                        Modifier.padding(bottom = 10.dp).fillMaxWidth().panel().clickable(onClickLabel = "Read aloud") { speak(phrase.local, localLocale) }.padding(18.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                    Column(Modifier.weight(1f)) {
                         Label(phrase.category, 8.sp, Red)
                         Text(phrase.english, fontSize = 13.sp, color = Muted, modifier = Modifier.padding(top = 6.dp))
                         Text(phrase.local, fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 2.dp))
                         Text(phrase.phonetic, fontFamily = SpaceMono, fontSize = 11.sp, color = Muted, modifier = Modifier.padding(top = 4.dp))
+                    }
+                        Box(Modifier.size(40.dp).background(Paper, CircleShape), Alignment.Center) {
+                            Icon(painterResource(R.drawable.ic_volume_2), null, Modifier.size(18.dp), tint = Ink)
+                        }
                     }
                 }
             }

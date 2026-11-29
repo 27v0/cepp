@@ -16,8 +16,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -54,6 +52,8 @@ import androidx.compose.ui.unit.sp
 import com.cepp.app.CeppViewModel
 import com.cepp.app.MapRoute
 import com.cepp.app.R
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.zIndex
 import com.cepp.app.data.*
 import com.cepp.app.ui.theme.*
 import java.time.LocalTime
@@ -62,6 +62,7 @@ import kotlinx.coroutines.launch
 private val Gap = 10.dp
 private val Gutter = 16.dp
 private val HeroRadius = 26.dp
+private val RoutesHeight = 144.dp
 
 /**
  * The home is one bento "device face": 4 columns, 6 equal rows, no scrolling
@@ -77,24 +78,27 @@ fun HomeScreen(vm: CeppViewModel, onOpen: (String) -> Unit, onAsk: (String) -> U
         val col = (maxWidth - Gutter * 2 - Gap * 3) / 4
         val half = col * 2 + Gap
         val tall = row * 2 + Gap
+        // The top tiles take what is left, so the gap above the dock equals the 16dp under the hero.
+        val dockClear = dockBottomPadding() + 60.dp + 16.dp // dock height + gap
+        val top = maxOf(maxHeight - dockClear - (tall + 20.dp - Gap) - RoutesHeight - row - Gap * 2, 160.dp)
 
         Column(
             Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = 80.dp + dockBottomPadding()),
+                .padding(bottom = dockClear - Gap), // the grid is drawn Gap higher than laid out
         ) {
             // Hero runs 20dp past its two rows (its corners flare down beside the next tiles, drawn above it)
             Hero(vm, onOpen, Modifier.fillMaxWidth().height(tall + 20.dp))
             Column(Modifier.offset(y = -Gap).padding(horizontal = Gutter), verticalArrangement = Arrangement.spacedBy(Gap)) {
-                Row(Modifier.height(tall), horizontalArrangement = Arrangement.spacedBy(Gap)) {
-                    FriendTile(city, vm.here, vm.suggestion, onAsk, Modifier.width(half).fillMaxHeight())
+                Row(Modifier.height(top), horizontalArrangement = Arrangement.spacedBy(Gap)) {
                     NearestTile(city, vm.here, onAsk, Modifier.width(half).fillMaxHeight())
+                    FriendTile(city, vm.here, vm.suggestion, onAsk, Modifier.width(half).fillMaxHeight())
                 }
                 RoutesTile(city, { route ->
-                    vm.mapRoute = MapRoute(route.title, route.stops)
+                    vm.mapRoute = route?.let { MapRoute(it.title, it.stops) }
                     onOpen("Map")
-                }, Modifier.fillMaxWidth().height(row))
+                }, Modifier.fillMaxWidth().height(RoutesHeight))
                 Row(Modifier.height(row), horizontalArrangement = Arrangement.spacedBy(Gap), verticalAlignment = Alignment.CenterVertically) {
                     TalkButton(onOpen, Modifier.size(minOf(col, row)))
                     TripTile(vm, onOpen, Modifier.width(half).fillMaxHeight())
@@ -124,7 +128,6 @@ private class FlaredBottom(private val radius: Dp) : Shape {
 @Composable
 private fun Hero(vm: CeppViewModel, onOpen: (String) -> Unit, modifier: Modifier) {
     val city = vm.city
-    var picking by remember { mutableStateOf(false) }
     val hour = remember { LocalTime.now().hour }
     val greeting = if (hour < 12) "Good morning" else if (hour < 18) "Good afternoon" else "Good evening"
     Box(modifier.clip(FlaredBottom(HeroRadius)).background(Color(0xFF2B2A27))) {
@@ -134,33 +137,17 @@ private fun Hero(vm: CeppViewModel, onOpen: (String) -> Unit, modifier: Modifier
                 Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.35f), 0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.7f)),
             ),
         )
-        Box(Modifier.statusBarsPadding().padding(start = 20.dp, top = 6.dp)) {
-            Row(
-                Modifier
-                    .height(32.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.35f))
-                    .clickable(role = Role.Button) { picking = true }
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Label("City · ${city.name}", 9.sp, Color.White)
-                Icon(painterResource(R.drawable.ic_chevron_down), null, Modifier.size(12.dp), tint = Color.White)
-            }
-            DropdownMenu(picking, onDismissRequest = { picking = false }) {
-                vm.cities.forEach { c ->
-                    DropdownMenuItem(text = { Text("${c.name} · ${c.country}") }, onClick = { vm.chooseCity(c); picking = false })
-                }
-            }
-        }
+        // the name is the city switcher
         Column(
             Modifier
                 .align(Alignment.BottomStart)
-                .padding(start = 20.dp, bottom = 42.dp)
-                .clickable { onOpen("Map") },
+                .padding(start = 20.dp, end = 130.dp, bottom = 42.dp)
+                .clickable(onClickLabel = "Choose city", role = Role.Button) { onOpen("Cities") },
         ) {
-            Text(city.name, color = Color.White, fontSize = 34.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.03).em)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(city.name, Modifier.weight(1f, fill = false), color = Color.White, fontSize = 34.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.03).em)
+                Icon(painterResource(R.drawable.ic_chevron_down), null, Modifier.offset(y = 4.dp).size(24.dp), tint = Color.White)
+            }
             Label("$greeting · ${city.country}", 9.sp, Color.White.copy(alpha = 0.75f), Modifier.padding(top = 6.dp))
         }
         Row(
@@ -266,29 +253,44 @@ private fun NearestTile(city: City, here: LatLng?, onAsk: (String) -> Unit, modi
 }
 
 @Composable
-private fun RoutesTile(city: City, onRoute: (Route) -> Unit, modifier: Modifier) {
+private fun RoutesTile(city: City, onRoute: (Route?) -> Unit, modifier: Modifier) {
     val cover = city.cover
     val routes = remember(city) { city.routes() }
-    Column(modifier.panel().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
-        Label("Popular routes", 8.sp, modifier = Modifier.padding(horizontal = 4.dp))
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(routes, key = { it.id }) { route ->
-                Row(
-                    Modifier.height(44.dp).clip(CircleShape).background(Paper).clickable { onRoute(route) }.padding(start = 4.dp, end = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy((-12).dp)) {
-                        route.stops.take(3).forEach { stop ->
-                            AssetImage(
-                                stop.image ?: cover,
-                                Modifier.size(32.dp).background(Paper, CircleShape).padding(2.dp).clip(CircleShape),
-                                maxWidthPx = 160,
-                            )
+    Column(modifier.panel().padding(start = 12.dp, bottom = 12.dp)) {
+        Row(Modifier.fillMaxWidth().height(34.dp).padding(start = 4.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Label("Popular routes", 8.sp)
+            Spacer(Modifier.weight(1f))
+            // null route: the map with every place
+            Box(Modifier.fillMaxHeight().clickable(onClickLabel = "All places on the map", role = Role.Button) { onRoute(null) }, Alignment.Center) {
+                Label("Explore all →", 8.sp, Red, bold = true)
+            }
+        }
+        // runs to the card's right edge and fades there, so it reads as a sideways list
+        val list = rememberLazyListState()
+        Box {
+            LazyRow(state = list, contentPadding = PaddingValues(start = 4.dp, end = 12.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                items(routes, key = { it.id }) { route ->
+                    Column(
+                        Modifier.fillMaxHeight().clip(RoundedCornerShape(12.dp)).clickable { onRoute(route) },
+                        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                    ) {
+                        Text(route.title, fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        // photos stacked back to back, the first stop on top
+                        Row(horizontalArrangement = Arrangement.spacedBy((-20).dp)) {
+                            route.stops.take(3).forEachIndexed { i, stop ->
+                                AssetImage(
+                                    stop.image ?: cover,
+                                    Modifier.zIndex(-i.toFloat()).size(56.dp).background(Card, CircleShape).padding(2.dp).clip(CircleShape),
+                                    maxWidthPx = 240,
+                                )
+                            }
                         }
+                        Label("${route.stops.size} stops", 7.sp)
                     }
-                    Text(route.title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
+            }
+            if (list.canScrollForward) {
+                Box(Modifier.matchParentSize().wrapContentWidth(Alignment.End).width(44.dp).background(Brush.horizontalGradient(listOf(Card.copy(alpha = 0f), Card))))
             }
         }
     }

@@ -32,6 +32,9 @@ import java.util.Locale
 
 // Port of web/src/components/ToolsTab.tsx.
 
+val City.currencyCode: String
+    get() = Regex("\\(([A-Z]{3})\\)|\\b(TRY|JOD|USD|EUR)\\b").find(currency)?.value?.trim('(', ')') ?: "USD"
+
 @Composable
 private fun ToolCard(code: String, title: String, at: Long?, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.padding(bottom = 10.dp).fillMaxWidth().panel().padding(20.dp)) {
@@ -48,13 +51,12 @@ private fun ToolCard(code: String, title: String, at: Long?, content: @Composabl
 }
 
 @Composable
-fun Tools(vm: CeppViewModel) {
+fun CurrencyTool(vm: CeppViewModel) {
     val city = vm.city
-
     val saved = vm.rates
     val rates = remember(saved) { saved?.let { parseRates(it.body) }.orEmpty() }
     ToolCard("FX", "Currency", saved?.at) {
-        val local = Regex("\\(([A-Z]{3})\\)|\\b(TRY|JOD|USD|EUR)\\b").find(city.currency)?.value?.trim('(', ')') ?: "USD"
+        val local = city.currencyCode
         var from by rememberSaveable(city.id) { mutableStateOf(if (local == "USD") "EUR" else "USD") }
         var amount by rememberSaveable { mutableStateOf("100") }
         if (rates.isEmpty()) {
@@ -87,6 +89,11 @@ fun Tools(vm: CeppViewModel) {
         }
     }
 
+}
+
+@Composable
+fun WeatherTool(vm: CeppViewModel) {
+    val city = vm.city
     val weather = vm.forecast
     val forecast = remember(weather) { weather?.let { parseForecast(it.body) } }
     ToolCard("WX", "Weather", weather?.at) {
@@ -116,7 +123,11 @@ fun Tools(vm: CeppViewModel) {
         }
     }
 
-    listOf(false to vm.week, true to vm.news).forEach { (isNews, data) ->
+}
+
+@Composable
+fun BriefingTool(vm: CeppViewModel, isNews: Boolean) {
+    val data = if (isNews) vm.news else vm.week
         ToolCard(if (isNews) "NEWS" else "WEEK", if (isNews) "Local news" else "This week", data?.at) {
             if (data == null) {
                 Text("Nothing saved yet.", fontSize = 14.sp, color = Muted, modifier = Modifier.padding(top = 8.dp))
@@ -139,7 +150,6 @@ fun Tools(vm: CeppViewModel) {
                 Text(if (busy) "Asking the cloud…" else "Update now", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
         }
-    }
 }
 
 @Composable
