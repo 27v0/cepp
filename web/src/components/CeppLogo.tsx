@@ -33,9 +33,6 @@ export function CeppLogo({ className = 'h-7 w-7', variant = 'sky' }: CeppLogoPro
         <clipPath id="ceppRoundedTile">
           <rect width="1000" height="1000" rx="220" />
         </clipPath>
-        <filter id="ceppMarkShadow" x="150" y="120" width="700" height="780" filterUnits="userSpaceOnUse">
-          <feDropShadow dx="0" dy="14" stdDeviation="18" floodColor="#181818" floodOpacity="0.28" />
-        </filter>
       </defs>
       <g clipPath="url(#ceppRoundedTile)">
         <image
@@ -53,7 +50,6 @@ export function CeppLogo({ className = 'h-7 w-7', variant = 'sky' }: CeppLogoPro
         fillRule="evenodd"
         clipRule="evenodd"
         fill="#FFFFFF"
-        filter="url(#ceppMarkShadow)"
       />
     </svg>
   );
