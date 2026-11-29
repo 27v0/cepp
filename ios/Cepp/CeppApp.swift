@@ -32,6 +32,13 @@ struct CeppApp: App {
         guard Backend.configured else { return }
         AppCheck.setAppCheckProviderFactory(CheckFactory())
         FirebaseApp.configure()
+        #if DEBUG
+        if demo != nil {
+            AppCheck.appCheck().token(forcingRefresh: false) { token, error in
+                NSLog("CeppAI appcheck expires=%@ error=%@", String(describing: token?.expirationDate), String(describing: error))
+            }
+        }
+        #endif
     }
 
     var body: some Scene {
