@@ -198,7 +198,7 @@ export function HomeTab({
         <div className="flex items-center justify-between">
           <span className="font-label inline-flex items-center gap-1.5 text-[8px] text-[var(--muted)]">
             <span className={`led ${suggestion.source === 'on_device' ? 'led-on' : suggestion.source === 'in_cloud' ? 'led-amber' : 'led-off'}`} />
-            {suggestion.source === 'local_cache' ? 'Friend' : engine}
+            {suggestion.source === 'local_cache' ? 'Cepp' : engine}
           </span>
           <ArrowUpRight className="h-4 w-4" />
         </div>

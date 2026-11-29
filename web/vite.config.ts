@@ -34,7 +34,7 @@ export default defineConfig({
         background_color: '#EDECE7',
         display: 'standalone',
         orientation: 'portrait',
-        start_url: '/',
+        start_url: '/app',
         scope: '/',
         categories: ['travel', 'navigation', 'utilities'],
         icons: [
@@ -82,7 +82,8 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,
-        globIgnores: ['**/maps/**'],
+        globIgnores: ['**/maps/**', '**/images/landing/**'],
+        navigateFallbackDenylist: [/^\/images\//], // so the photo credits file opens, not the app shell
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/protomaps\.github\.io\/basemaps-assets\//,

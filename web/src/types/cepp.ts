@@ -95,6 +95,8 @@ export interface FieldPack {
   taxiStands?: { name: string; lat: number; lng: number; phone?: string }[];
   /** Hospitals, clinics, police, pharmacies from OpenStreetMap */
   helpNearby?: HelpPlace[];
+  /** Village and town points, used by SOS to name the area */
+  towns?: { name: string; lat: number; lng: number }[];
   /** How the friend talks about this city */
   friendVoice?: string;
   /** Date the city file was last hand-checked */

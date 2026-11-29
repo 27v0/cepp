@@ -154,7 +154,7 @@ export function LocalGuide({ pack, effectiveOnline }: { pack: FieldPack; effecti
     <section>
       <header className="mb-4 flex items-end justify-between gap-3">
         <div>
-          <p className="font-label text-[10px] text-[var(--muted)]">What your friend would tell you</p>
+          <p className="font-label text-[10px] text-[var(--muted)]">What a local would tell you</p>
           <h2 className="mt-1 text-[28px] font-semibold leading-none tracking-[-0.03em]">Like a local</h2>
         </div>
         {pack.checkedAt && (

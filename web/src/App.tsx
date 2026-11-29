@@ -30,19 +30,8 @@ import { SosCard } from './components/SosCard';
 import { TripSheet } from './components/TripSheet';
 import { routesForPack } from './data/routes';
 import { haversineKm, orderStops, packCenter, useUserLocation } from './utils/geo';
-import { AccessGate } from './components/AccessGate';
-
-const PREVIEW_PASSCODE = ((import.meta.env.VITE_PREVIEW_PASSCODE as string | undefined) || '').trim();
-const IS_LOCALHOST =
-  typeof window !== 'undefined' &&
-  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
 
 export default function App() {
-  const [unlocked, setUnlocked] = useState<boolean>(() => {
-    // Gate only deployed previews; never in local dev (incl. phones on the LAN)
-    if (!PREVIEW_PASSCODE || IS_LOCALHOST || import.meta.env.DEV) return true;
-    return typeof sessionStorage !== 'undefined' && sessionStorage.getItem('cepp_preview_unlocked') === '1';
-  });
   const [packs, setPacks] = useState<FieldPack[]>([CAPPADOCIA_PACK]);
   const [activePackId, setActivePackId] = useState<string>(CAPPADOCIA_PACK.id);
   const [activeTab, setActiveTab] = useState<TabId>('home');
@@ -258,10 +247,6 @@ export default function App() {
     if (!r) return null;
     return { title: r.theme.title, stops: orderStops(packCenter(activePack), r.stops).stops };
   })();
-
-  if (!unlocked && PREVIEW_PASSCODE) {
-    return <AccessGate expectedPasscode={PREVIEW_PASSCODE} onUnlock={() => setUnlocked(true)} />;
-  }
 
   return (
     <div className={`min-h-screen text-[var(--ink)] ${activeTab === 'home' ? 'h-[100dvh] overflow-hidden' : activeTab === 'guide' ? '' : 'pb-28'}`}>

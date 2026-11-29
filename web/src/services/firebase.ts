@@ -50,7 +50,10 @@ export function getFirebaseServices(): {
       (isLocalhost || import.meta.env.DEV) && import.meta.env.VITE_FIREBASE_APPCHECK_DEBUG === 'true';
     const siteKey = (import.meta.env.VITE_FIREBASE_RECAPTCHA_SITE_KEY as string | undefined)?.trim();
     // A fixed, console-registered token lets every dev device share one registration.
-    const fixedDebugToken = (import.meta.env.VITE_FIREBASE_APPCHECK_DEBUG_TOKEN as string | undefined)?.trim();
+    // DEV-only on purpose: the ternary keeps the token out of the published bundle.
+    const fixedDebugToken = import.meta.env.DEV
+      ? (import.meta.env.VITE_FIREBASE_APPCHECK_DEBUG_TOKEN as string | undefined)?.trim()
+      : undefined;
 
     if (useDebug) {
       (self as unknown as Record<string, unknown>).FIREBASE_APPCHECK_DEBUG_TOKEN = fixedDebugToken || true;

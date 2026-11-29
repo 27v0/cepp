@@ -46,6 +46,9 @@ export async function ensureSeedPack(): Promise<FieldPack[]> {
   const db = await getDb();
   // Always refresh the built-in packs so app updates ship new content
   for (const p of BUILTIN_PACKS) await db.put('packs', p);
+  // drop built-ins that no longer ship (saved by earlier versions)
+  for (const p of await db.getAll('packs'))
+    if (p.source === 'built-in' && !BUILTIN_PACKS.some((b) => b.id === p.id)) await db.delete('packs', p.id);
   const all = await db.getAll('packs');
   const rank = (p: FieldPack) => {
     const i = BUILTIN_PACKS.findIndex((b) => b.id === p.id);

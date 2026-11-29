@@ -313,7 +313,7 @@ export function MapTab({ pack, effectiveOnline, onAskAboutLandmark, route: theme
             <input
               value={ask}
               onChange={(e) => setAsk(e.target.value)}
-              placeholder={`Ask your friend: quiet sunset in ${pack.destination}?`}
+              placeholder={`Ask Cepp: quiet sunset in ${pack.destination}?`}
               aria-label="Ask the map"
               className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[var(--muted)]"
             />

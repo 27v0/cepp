@@ -43,8 +43,8 @@ export function StatusHeader({
             <span className="inline-flex items-center gap-2">
               <span className="led led-amber led-blink" />
               {capabilities.onDeviceStatus === 'downloading'
-                ? `Teaching your friend to work offline… ${nanoDownloadPct ?? 0}%`
-                : 'Download on-device AI so your friend works with no signal'}
+                ? `Teaching Cepp to work offline… ${nanoDownloadPct ?? 0}%`
+                : 'Download on-device AI so Cepp works with no signal'}
             </span>
             {capabilities.onDeviceStatus === 'downloadable' && <span>Get →</span>}
           </button>

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeftRight, RefreshCw, ShieldAlert } from 'lucide-react';
+import { ArrowLeftRight, ShieldAlert } from 'lucide-react';
 import type { FieldPack } from '../types/cepp';
-import { fetchCityBriefingInCloud, type BriefingKind, type CityBriefing } from '../services/hybridAI';
 import { packCenter } from '../utils/geo';
 import { LocalGuide } from './LocalGuide';
 import { HelpNearby } from './HelpNearby';
@@ -195,60 +194,6 @@ function WeatherTool({ pack, online }: { pack: FieldPack; online: boolean }) {
   );
 }
 
-// ---------- News / Events (Cloud + Search grounding, cached) ----------
-function BriefingTool({ pack, online, kind }: { pack: FieldPack; online: boolean; kind: BriefingKind }) {
-  const key = `cepp_brief_${kind}_${pack.id}`;
-  const [data, setData] = useState<CityBriefing | null>(() => readCache<CityBriefing>(key));
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => setData(readCache<CityBriefing>(key)), [key]);
-
-  const refresh = async () => {
-    if (!online || loading) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const fresh = await fetchCityBriefingInCloud(pack, kind);
-      setData(fresh);
-      writeCache(key, fresh);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not update.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <article className="panel p-5">
-      <ToolHeader code={kind === 'news' ? 'NEWS' : 'WEEK'} title={kind === 'news' ? 'Local news' : 'This week'} updatedAt={data?.updatedAt} live={false} />
-      {data?.items.length ? (
-        <ul className="mt-4 divide-y divide-[var(--rule)] text-sm">
-          {data.items.map((it, i) => (
-            <li key={i} className="flex gap-3 py-2.5">
-              <span className="font-mono text-[11px] text-[var(--muted)]">0{i + 1}</span>
-              <span>{it}</span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="mt-4 text-sm text-[var(--muted)]">
-          {online ? 'Nothing saved yet.' : 'Nothing saved yet. Update it next time you have signal.'}
-        </p>
-      )}
-      {error && <p className="mt-2 text-xs text-[var(--red)]">{error}</p>}
-      <button
-        type="button"
-        onClick={refresh}
-        disabled={!online || loading}
-        className="mt-4 inline-flex h-11 items-center gap-2 rounded-full border border-[var(--ink)] px-4 text-xs font-semibold disabled:border-[var(--rule)] disabled:text-[var(--muted)]"
-      >
-        <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-        {online ? (loading ? 'Asking the cloud…' : 'Update now') : 'Needs signal'}
-      </button>
-    </article>
-  );
-}
-
 export function ToolsTab({ pack, effectiveOnline, onOpenSos }: ToolsTabProps) {
   return (
     <div className="space-y-12">
@@ -262,8 +207,6 @@ export function ToolsTab({ pack, effectiveOnline, onOpenSos }: ToolsTabProps) {
         <div className="grid gap-3 sm:grid-cols-2">
           <CurrencyTool pack={pack} online={effectiveOnline} />
           <WeatherTool pack={pack} online={effectiveOnline} />
-          <BriefingTool pack={pack} online={effectiveOnline} kind="events" />
-          <BriefingTool pack={pack} online={effectiveOnline} kind="news" />
         </div>
 
       </section>

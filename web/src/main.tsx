@@ -3,6 +3,10 @@ import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import './index.css';
 import App from './App';
+import { Landing } from './components/Landing';
+
+// "/" is the public page; the app lives at /app. Installs made before this split open "/" standalone.
+const isApp = location.pathname.startsWith('/app') || matchMedia('(display-mode: standalone)').matches;
 
 // Register PWA service worker immediately for offline capability & installability
 registerSW({
@@ -17,6 +21,6 @@ registerSW({
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    {isApp ? <App /> : <Landing />}
   </StrictMode>
 );

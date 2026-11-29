@@ -105,7 +105,7 @@ export function DiscoverTab({ pack, onClose, onShowOnMap, onAsk, onFinish }: Dis
                     <MapIcon className="h-4 w-4" /> Take me there
                   </button>
                   <button type="button" onClick={() => onAsk(l)} className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full border border-white/40 bg-white/10 text-sm font-semibold backdrop-blur">
-                    <CeppLogo variant="monochrome" className="h-4 w-4" /> Ask friend <ArrowUpRight className="h-3.5 w-3.5" />
+                    <CeppLogo variant="monochrome" className="h-4 w-4" /> Ask Cepp <ArrowUpRight className="h-3.5 w-3.5" />
                   </button>
                 </div>
                 <div className="mt-3 flex items-center justify-between">

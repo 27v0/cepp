@@ -107,6 +107,11 @@ export function parseCityMarkdown(raw: string): FieldPack {
     .filter(Boolean)
     .map((m) => ({ name: m![1], lat: parseFloat(m![2]), lng: parseFloat(m![3]), phone: m![4] }));
 
+  const towns = bullets(sections['Towns'])
+    .map((b) => b.match(/^(.+?):\s*(-?[\d.]+),\s*(-?[\d.]+)$/))
+    .filter(Boolean)
+    .map((m) => ({ name: m![1], lat: parseFloat(m![2]), lng: parseFloat(m![3]) }));
+
   const helpNearby: HelpPlace[] = bullets(sections['Help nearby'])
     .map((b) => b.match(/^(hospital|clinic|police|pharmacy)\s*\|\s*(.+?):\s*(-?[\d.]+),\s*(-?[\d.]+)(.*)$/))
     .filter(Boolean)
@@ -125,6 +130,7 @@ export function parseCityMarkdown(raw: string): FieldPack {
   return {
     id: meta.id,
     taxiStands,
+    towns,
     helpNearby,
     destination: meta.name,
     country: meta.country,

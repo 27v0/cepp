@@ -3,7 +3,6 @@ import { detectOnDeviceStatus, getFirebaseServices } from './firebase';
 import type { FieldPack, InferenceOrigin } from '../types/cepp';
 import { bearingDeg, haversineKm, type LatLng } from '../utils/geo';
 import { nearestRoad } from '../data/roads';
-import type { MapFacts } from './mapLocate';
 
 export const TR_DIRS = ['kuzeyi', 'kuzeydoğusu', 'doğusu', 'güneydoğusu', 'güneyi', 'güneybatısı', 'batısı', 'kuzeybatısı'];
 const trDir = (deg: number) => TR_DIRS[Math.round(deg / 45) % 8];
@@ -24,69 +23,36 @@ export interface SosFacts {
   mustMention: string[];
   /** The city file's notes are English; an operator can't use them pasted in untranslated. */
   rejectEnglish: boolean;
-  /** Same facts as a fixed sentence: shown when there is no model or its answer fails the check. */
-  template: string | null;
 }
 
-/**
- * All the hard facts come from code, broad to narrow: city > town > village from the offline map,
- * the nearest named map feature and road (OSM), then the city file's places for what it looks like.
- */
-export function sosFacts(pack: FieldPack, at: LatLng, accuracyM: number, map?: MapFacts | null): SosFacts {
+/** All the hard facts come from code. One landmark only: a call for help is read out in one breath. */
+export function sosFacts(pack: FieldPack, at: LatLng): SosFacts {
   const allowed = new Set<string>(['112']);
-  const dirAfter = new Map<string, string>();
   const keep = (s: string) => {
     for (const n of s.match(/\d+(?:,\d+)?/g) ?? []) allowed.add(n);
     return s;
   };
-  const near = pack.landmarks
-    .map((l) => ({ l, km: haversineKm(l.coordinates, at), deg: bearingDeg(l.coordinates, at) }))
-    .sort((a, b) => a.km - b.km)
-    .filter((n, i) => i === 0 || n.km < 5) // a place 40 km away helps no rescuer
-    .slice(0, map?.poi ? 1 : 3);
-  const phrase = (km: number, deg: number) => {
-    const dist = keep(trDist(km));
-    dirAfter.set(dist.split(' ')[0], stemOf(trDir(deg))!);
-    return `${dist} ${iAmAt(trDir(deg))}`;
-  };
-  const chain = [map?.city, map?.town, map?.village].filter((x): x is string => !!x).map(keep);
-  const lines: string[] = [];
-  if (chain.length) lines.push(`AREA, broad to narrow: ${chain.join(' > ')}`);
-  const poiPhrase = map?.poi && phrase(map.poi.km, map.poi.deg);
-  if (map?.poi) lines.push(`MAP POINT: ${keep(map.poi.name)} (${map.poi.kind}) — say exactly "${poiPhrase}" about it.`);
-  const placePhrases = near.map(({ km, deg }) => phrase(km, deg));
-  near.forEach(({ l }, i) =>
-    lines.push(`PLACE: ${l.localName} — say exactly "${placePhrases[i]}" about it. Looks like: ${keep(l.summary.replace(/\.+$/, ''))}.`)
-  );
-  const mapRoad = map?.road && `${keep(map.road.name)}${map.road.ref ? ` (${keep(map.road.ref)})` : ''}`;
-  if (map?.road && mapRoad) {
-    lines.push(map.road.km < 0.03 ? `ROAD: caller is on ${mapRoad}.` : `ROAD: ${mapRoad} is ${keep(trDist(map.road.km))} away.`);
-  }
-  const road = mapRoad ? null : nearestRoad(at);
+  const near = pack.landmarks.reduce((a, b) => (haversineKm(b.coordinates, at) < haversineKm(a.coordinates, at) ? b : a));
+  const dist = keep(trDist(haversineKm(near.coordinates, at)));
+  const dir = trDir(bearingDeg(near.coordinates, at));
+  const lines = [`PLACE: ${keep(near.localName)} — say exactly "${dist} ${iAmAt(dir)}" about it.`];
   // Baked legs have no road names, so name the road by the closer place it leads to.
+  const road = nearestRoad(at);
   const ends = road ? [road.fromId, road.toId].map((id) => pack.landmarks.find((l) => l.id === id)).filter((l) => !!l) : [];
   const toward = ends.sort((a, b) => haversineKm(a.coordinates, at) - haversineKm(b.coordinates, at))[0];
   if (road && toward) {
     lines.push(
       road.km < 0.05
-        ? `ROAD: caller is on the road to ${toward.localName}.`
-        : `ROAD: the road to ${toward.localName} is ${keep(trDist(road.km))} away.`
+        ? `ROAD: caller is on the road to ${keep(toward.localName)}.`
+        : `ROAD: the road to ${keep(toward.localName)} is ${keep(trDist(road.km))} away.`
     );
   }
-  lines.push(`GPS ACCURACY: ±${keep(String(Math.round(accuracyM)))} m.`);
-  const anchor = map?.poi ? `${map.poi.name}: yaklaşık ${poiPhrase}.` : near[0] ? `${near[0].l.localName}: yaklaşık ${placePhrases[0]}.` : '';
-  const template =
-    pack.localLanguage === 'Turkish' && (chain.length || anchor)
-      ? [`Acil durum. ${chain.join(', ')}${chain.length ? '.' : ''}`, anchor, mapRoad ? `${mapRoad} yakınında.` : ''].filter(Boolean).join(' ')
-      : null;
   return {
     lines,
     allowedNumbers: allowed,
-    dirAfter,
-    // the narrowest names: the village and the map point a rescuer would drive to
-    mustMention: [map?.village ?? map?.town, map?.poi?.name ?? near[0]?.l.localName].filter((x): x is string => !!x),
+    dirAfter: new Map([[dist.split(' ')[0], stemOf(dir)!]]),
+    mustMention: [near.localName],
     rejectEnglish: pack.localLanguage !== 'English',
-    template,
   };
 }
 
@@ -127,9 +93,9 @@ export async function describeLocationHybrid(
   if (!navigator.onLine && nano !== 'available') throw new Error('No model offline');
   const mode = nano === 'available' ? InferenceMode.ONLY_ON_DEVICE : InferenceMode.ONLY_IN_CLOUD;
   const model = getGenerativeModel(ai, { mode, inCloudParams: { model: 'gemini-3.5-flash-lite' } });
-  const prompt = `A tourist in ${pack.destination} is calling the 112 emergency operator. Write what they should read out, in ${pack.localLanguage}, first person, at most 3 short sentences and 45 words.
-Go from broad to narrow: first the AREA names in order, then the MAP POINT and each PLACE with its "say exactly" phrase word for word, then the road. Add at most one short "Looks like" detail, without numbers, translated into ${pack.localLanguage}. Every word must be ${pack.localLanguage} except names.
-Use ONLY the facts below. Do not add any number, name, direction or detail that is not in them. Write every number as digits, exactly as given. No GPS coordinates, no greeting.
+  const prompt = `A tourist in ${pack.destination} is calling the 112 emergency operator. Write what they read out, in plain ${pack.localLanguage}, first person, at most 2 short sentences after the opening and 25 words in total.
+Start with exactly "Yardıma ihtiyacım var." Then the PLACE with its "say exactly" phrase word for word, then the road if there is one. No scenery, no greeting, no GPS coordinates.
+Use ONLY the facts below. Do not add any number, name, direction or detail that is not in them. Write every number as digits, exactly as given.
 
 ${facts.lines.join('\n')}`;
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -144,9 +110,48 @@ ${facts.lines.join('\n')}`;
   throw new Error('Description failed the fact check twice');
 }
 
+const UNITS = ['', 'bir', 'iki', 'üç', 'dört', 'beş', 'altı', 'yedi', 'sekiz', 'dokuz'];
+const TENS = ['', 'on', 'yirmi', 'otuz', 'kırk', 'elli', 'altmış', 'yetmiş', 'seksen', 'doksan'];
+const spell = (n: number): string =>
+  n === 0
+    ? 'sıfır'
+    : [
+        n >= 1000 && (n < 2000 ? 'bin' : `${spell(Math.floor(n / 1000))} bin`),
+        Math.floor(n / 100) % 10 > 0 && `${Math.floor(n / 100) % 10 > 1 ? UNITS[Math.floor(n / 100) % 10] + ' ' : ''}yüz`,
+        TENS[Math.floor(n / 10) % 10],
+        UNITS[n % 10],
+      ]
+        .filter(Boolean)
+        .join(' ');
+const SOUNDS: Record<string, string> = { a: 'ah', e: 'eh', ı: 'uh', i: 'ee', o: 'oh', ö: 'ur', u: 'oo', ü: 'ew', c: 'j', ç: 'ch', ş: 'sh', j: 'zh', ğ: '' };
+const isVowel = (c: string) => 'aeıioöuü'.includes(c);
+
+/** Read-it-like-English spelling of Turkish (port of Android Sos.kt). A consonant before a vowel starts a syllable. */
+export function pronounce(turkish: string): string {
+  const spoken = turkish
+    .replace(/(\d+),(\d+)/g, (_, a, b) => `${spell(+a)} virgül ${spell(+b)}`)
+    .replace(/\d+/g, (n) => spell(+n))
+    .replace(/(?<!\p{L})km(?!\p{L})/gu, 'kilometre')
+    .replace(/(?<!\p{L})m(?!\p{L})/gu, 'metre')
+    .replace(/&/g, 've');
+  return spoken.replace(/\p{L}+/gu, (match) => {
+    const word = [...match.toLocaleLowerCase('tr-TR').replace(/â/g, 'a')];
+    const starts = word
+      .map((c, i) => (i > 0 && isVowel(c) ? (isVowel(word[i - 1]) ? i : i - 1) : 0))
+      .filter((i) => i > 0 && word.slice(0, i).some(isVowel));
+    const cuts = [0, ...starts, word.length];
+    return cuts
+      .slice(1)
+      .map((to, k) => word.slice(cuts[k], to).map((c) => SOUNDS[c] ?? c).join(''))
+      .join('-');
+  });
+}
+
+console.assert(pronounce('Yardıma 1,4 km') === 'yahr-duh-mah beer veer-gewl durrt kee-loh-meht-reh', 'sos pronounce', pronounce('Yardıma 1,4 km'));
+
 // self-check: invented numbers and a missing nearest place are both rejected
 {
-  const f: SosFacts = { lines: [], allowedNumbers: new Set(['112', '350', '1,2', '2,7']), dirAfter: new Map([['350', 'kuzey'], ['2,7', 'kuzeydoğu']]), mustMention: ['Paşabağ'], rejectEnglish: true, template: null };
+  const f: SosFacts = { lines: [], allowedNumbers: new Set(['112', '350', '1,2', '2,7']), dirAfter: new Map([['350', 'kuzey'], ['2,7', 'kuzeydoğu']]), mustMention: ['Paşabağ'], rejectEnglish: true };
   console.assert(checkDescription('Paşabağ’ın 350 m kuzeyindeyim, Aşk Vadisi’nin 2,7 km kuzeydoğusundayım, yoldan 1,2 km uzakta.', f), 'sos check ok');
   console.assert(!checkDescription('Paşabağ’ın 350 m kuzeyindeyim, Aşk Vadisi 2,7 km güneydoğumda.', f), 'sos check flipped direction');
   console.assert(!checkDescription('Paşabağ’ın 350 m kuzeyindeyim, batıda bir dere var.', f), 'sos check stray direction');

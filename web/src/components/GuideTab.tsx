@@ -187,7 +187,7 @@ export function GuideTab({
           <X className="h-5 w-5" />
         </button>
         <div className="min-w-0 text-center">
-          <div className="truncate text-[15px] font-semibold leading-tight">Your friend in {pack.destination}</div>
+          <div className="truncate text-[15px] font-semibold leading-tight">Cepp in {pack.destination}</div>
           <div className="font-label mt-0.5 inline-flex items-center gap-1.5 text-[8px] text-[var(--muted)]">
             <span className={`led ${engine.led}`} /> {engine.label}
           </div>
@@ -267,7 +267,7 @@ export function GuideTab({
       >
         <div className="rounded-[26px] border border-[var(--rule)] bg-[var(--card)] p-2 shadow-[0_10px_30px_rgba(0,0,0,0.10)] focus-within:border-[var(--ink)]">
           <label className="block">
-            <span className="sr-only">Message your friend</span>
+            <span className="sr-only">Message Cepp</span>
             <textarea
               rows={1}
               value={input}
