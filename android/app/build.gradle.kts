@@ -23,6 +23,8 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1"
+        // phones only: x86 copies of the map library would add about 27 MB
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
     signingConfigs {
         signing?.let { keys ->
@@ -38,6 +40,8 @@ android {
         release { signingConfig = signingConfigs.findByName("release") }
     }
     buildFeatures { compose = true }
+    // the offline map file is the PWA's own, not a second copy
+    sourceSets["main"].assets.directories.add("../../web/public/maps")
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -58,5 +62,6 @@ dependencies {
     releaseImplementation(libs.firebase.appcheck.playintegrity)
     // Play services pulls in an old Fragment that breaks activity-result requests
     implementation(libs.fragment)
+    implementation(libs.maplibre)
     testImplementation(libs.junit)
 }

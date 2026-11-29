@@ -63,6 +63,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.cepp.app.CeppViewModel
+import com.cepp.app.MapRoute
 import com.cepp.app.R
 import com.cepp.app.ui.theme.Ink
 import com.cepp.app.ui.theme.Paper
@@ -146,11 +147,15 @@ fun CeppApp(vm: CeppViewModel) {
             composable(HOME, exitTransition = { if (targetState.destination.route == "Discover") ExitTransition.None else fadeOut(tween(700)) }) {
                 Box(Modifier.nestedScroll(swipe)) { HomeScreen(vm, onOpen = { nav.open(it) }, onAsk = ask) }
             }
+            composable("Map") { MapScreen(vm, ask) }
             composable("Friend") { FriendScreen(vm, home) }
             composable("Talk") { TalkScreen(vm) }
             composable("Local") { LocalScreen(vm.city, vm.here) { nav.open("SOS") } }
             composable("Discover", enterTransition = { EnterTransition.None }) {
-                DiscoverScreen(vm.city, vm.here, onClose = home, onMap = { nav.open("Map") }, onAsk = ask) { seen ->
+                DiscoverScreen(vm.city, vm.here, onClose = home, onAsk = ask, onMap = { place ->
+                    vm.mapRoute = MapRoute(place.name, listOf(place))
+                    nav.open("Map")
+                }) { seen ->
                     vm.openStarters(seen)
                     nav.open("Friend")
                 }
@@ -185,7 +190,7 @@ fun CeppApp(vm: CeppViewModel) {
     }
 }
 
-private val built = setOf("Friend", "Talk", "Local", "Discover", "Trip", "SOS")
+private val built = setOf("Map", "Friend", "Talk", "Local", "Discover", "Trip", "SOS")
 
 private fun NavHostController.open(name: String) {
     if (name == HOME) {

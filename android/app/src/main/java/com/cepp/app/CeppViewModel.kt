@@ -2,6 +2,7 @@ package com.cepp.app
 
 import com.cepp.app.ai.starterTemplates
 import com.cepp.app.ai.startersFor
+import com.cepp.app.ai.pickPlaces
 import com.cepp.app.data.Place
 import android.Manifest
 import android.annotation.SuppressLint
@@ -39,6 +40,9 @@ data class Message(
     val deepPlan: Boolean = false,
 )
 
+/** What the map is drawing: a themed route, one place, or an AI pick (origin set). */
+data class MapRoute(val title: String, val stops: List<Place>, val note: String = "", val origin: Origin? = null)
+
 class CeppViewModel(app: Application) : AndroidViewModel(app) {
     // shortcut: parsed on the main thread (one 20 KB file); move it off when more cities are bundled
     val city: City = parseCity(app.assets.open("cappadocia.md").bufferedReader().use { it.readText() })
@@ -67,6 +71,23 @@ class CeppViewModel(app: Application) : AndroidViewModel(app) {
         starters = templates.ifEmpty { null }
         if (seen.isNotEmpty()) startersJob = viewModelScope.launch {
             startersFor(city, seen)?.let { if (starters != null) starters = it }
+        }
+    }
+
+    var mapRoute by mutableStateOf<MapRoute?>(null)
+    var mapAsking by mutableStateOf(false)
+        private set
+
+    fun askMap(request: String) {
+        if (mapAsking) return
+        mapAsking = true
+        viewModelScope.launch {
+            try {
+                val pick = pickPlaces(city, request, here)
+                mapRoute = MapRoute(request, pick.places, pick.note, pick.origin)
+            } finally {
+                mapAsking = false
+            }
         }
     }
 

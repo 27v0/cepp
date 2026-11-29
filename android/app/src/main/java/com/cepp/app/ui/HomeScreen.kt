@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.cepp.app.CeppViewModel
+import com.cepp.app.MapRoute
 import com.cepp.app.R
 import com.cepp.app.data.*
 import com.cepp.app.ui.theme.*
@@ -87,7 +88,10 @@ fun HomeScreen(vm: CeppViewModel, onOpen: (String) -> Unit, onAsk: (String) -> U
                     FriendTile(city, vm.here, onAsk, Modifier.width(half).fillMaxHeight())
                     NearestTile(city, vm.here, onAsk, Modifier.width(half).fillMaxHeight())
                 }
-                RoutesTile(city, onOpen, Modifier.fillMaxWidth().height(row))
+                RoutesTile(city, { route ->
+                    vm.mapRoute = MapRoute(route.title, route.stops)
+                    onOpen("Map")
+                }, Modifier.fillMaxWidth().height(row))
                 Row(Modifier.height(row), horizontalArrangement = Arrangement.spacedBy(Gap), verticalAlignment = Alignment.CenterVertically) {
                     TalkButton(onOpen, Modifier.size(minOf(col, row)))
                     TripTile(vm, onOpen, Modifier.width(half).fillMaxHeight())
@@ -253,14 +257,14 @@ private fun NearestTile(city: City, here: LatLng?, onAsk: (String) -> Unit, modi
 }
 
 @Composable
-private fun RoutesTile(city: City, onOpen: (String) -> Unit, modifier: Modifier) {
+private fun RoutesTile(city: City, onRoute: (Route) -> Unit, modifier: Modifier) {
     val routes = remember(city) { city.routes() }
     Column(modifier.panel().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
         Label("Popular routes", 8.sp, modifier = Modifier.padding(horizontal = 4.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(routes, key = { it.id }) { route ->
                 Row(
-                    Modifier.height(44.dp).clip(CircleShape).background(Paper).clickable { onOpen("Map") }.padding(start = 4.dp, end = 16.dp),
+                    Modifier.height(44.dp).clip(CircleShape).background(Paper).clickable { onRoute(route) }.padding(start = 4.dp, end = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {

@@ -46,7 +46,7 @@ import com.cepp.app.ui.theme.*
 
 /** Reels-style feed: one place per screen, swipe up for the next. Bundled photos, so it works offline. */
 @Composable
-fun DiscoverScreen(city: City, here: LatLng?, onClose: () -> Unit, onMap: () -> Unit, onAsk: (String) -> Unit, onFinish: (List<Place>) -> Unit) {
+fun DiscoverScreen(city: City, here: LatLng?, onClose: () -> Unit, onMap: (Place) -> Unit, onAsk: (String) -> Unit, onFinish: (List<Place>) -> Unit) {
     val places = city.places.filter { it.image != null }
     val pager = rememberPagerState { places.size + 1 }
     // dwell time per place: the one they stare at is the one they want to ask about
@@ -86,7 +86,7 @@ fun DiscoverScreen(city: City, here: LatLng?, onClose: () -> Unit, onMap: () -> 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         VerticalPager(pager, Modifier.nestedScroll(pullDown)) { page ->
             if (page < places.size) {
-                Reel(places[page], here, page, places.size, onMap) {
+                Reel(places[page], here, page, places.size, { onMap(places[page]) }) {
                     onAsk("Tell me the story of ${places[page].name} (${places[page].localName}) and what I should watch out for on-site.")
                 }
             } else {

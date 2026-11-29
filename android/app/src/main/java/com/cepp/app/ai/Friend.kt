@@ -2,6 +2,9 @@ package com.cepp.app.ai
 
 import android.util.Log
 import com.cepp.app.data.City
+import com.cepp.app.data.LatLng
+import com.cepp.app.data.center
+import com.cepp.app.data.distanceKm
 import com.cepp.app.data.Place
 import com.google.firebase.Firebase
 import com.google.firebase.ai.InferenceMode
@@ -212,4 +215,43 @@ suspend fun startersFor(city: City, seen: List<Place>): List<String>? {
         Log.w("Cepp", "starters failed", e)
         null
     }
+}
+
+data class PlacePick(val places: List<Place>, val note: String, val origin: Origin)
+
+/** Port of pickPlacesHybrid: the model only chooses ids, everything shown comes from the city file. */
+@OptIn(PublicPreviewAPI::class)
+suspend fun pickPlaces(city: City, request: String, here: LatLng?): PlacePick {
+    val list = city.places.joinToString("\n") { p ->
+        val away = here?.let { " | ${Math.round(distanceKm(it, p.coords))} km away" }.orEmpty()
+        "${p.id} | ${p.name} | ${p.category} | ${p.duration}$away | ${p.tags.joinToString(", ")}"
+    }
+    val prompt = "You are the traveler's local friend in ${city.name}. Pick 1 to 4 places from the list that best fit the request, in a sensible visiting order.\n" +
+        "Reply ONLY with JSON: {\"ids\":[\"id1\",\"id2\"],\"note\":\"one friendly sentence why, max 20 words\"}. " +
+        "Write the note in the same language as the Request line (English if unsure). Use only ids from the list.\n\n" +
+        "Places (id | name | category | time needed | distance | tags):\n$list\n\nRequest: $request"
+    try {
+        val response = withTimeoutOrNull(15_000L) { model(deepPlan = false).generateContent(prompt) }
+        val raw = response?.text
+        if (raw != null) {
+            val json = JSONObject(raw.substring(raw.indexOf('{'), raw.lastIndexOf('}') + 1))
+            val ids = json.optJSONArray("ids")
+            val places = (0 until (ids?.length() ?: 0))
+                .mapNotNull { i -> city.places.find { it.id == ids!!.optString(i) } }
+                .distinct()
+                .take(4)
+            if (places.isNotEmpty()) {
+                val origin = if (response.inferenceSource == InferenceSource.ON_DEVICE) Origin.ON_DEVICE else Origin.CLOUD
+                return PlacePick(places, json.optString("note"), origin)
+            }
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w("Cepp", "Map pick fell back to rules", e)
+    }
+    // keyword match, else whatever is closest
+    val matched = city.relevant(request).filter { it.second > 0 }.map { it.first }
+    val places = matched.ifEmpty { city.places.sortedBy { distanceKm(here ?: city.center, it.coords) } }.take(3)
+    return PlacePick(places, "", Origin.CITY_FILE)
 }

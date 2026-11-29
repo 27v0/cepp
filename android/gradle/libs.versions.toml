@@ -6,6 +6,7 @@ activity = "1.13.0"
 navigation = "2.10.2"
 junit = "4.13.2"
 fragment = "1.9.1"
+maplibre = "13.8.0"
 firebaseBom = "35.2.0"
 firebaseAiOndevice = "16.0.0-beta08"
 googleServices = "4.6.0"
@@ -24,6 +25,7 @@ firebase-appcheck-debug = { module = "com.google.firebase:firebase-appcheck-debu
 firebase-appcheck-playintegrity = { module = "com.google.firebase:firebase-appcheck-playintegrity" }
 lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 fragment = { module = "androidx.fragment:fragment", version.ref = "fragment" }
+maplibre = { module = "org.maplibre.gl:android-sdk", version.ref = "maplibre" }
 junit = { module = "junit:junit", version.ref = "junit" }
 
 [plugins]
