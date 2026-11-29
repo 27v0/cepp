@@ -1,5 +1,23 @@
 package com.cepp.app.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Velocity
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.background
@@ -80,18 +98,63 @@ fun CeppApp(vm: CeppViewModel) {
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
     }
 
-    Box(Modifier.fillMaxSize().background(Paper).dotGrid()) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Paper).dotGrid()) {
         val ask: (String) -> Unit = { question ->
             vm.draft = question
             nav.open("Friend")
         }
         val home: () -> Unit = { nav.popBackStack() }
+        // The home doesn't scroll, so the first swipe up pulls the Discover feed in from below
+        val pull = remember { Animatable(0f) }
+        val scope = rememberCoroutineScope()
+        val height = constraints.maxHeight.toFloat()
+        val threshold = with(LocalDensity.current) { 110.dp.toPx() }
+        val swipe = remember(height) {
+            object : NestedScrollConnection {
+                private fun drag(dy: Float) {
+                    scope.launch { pull.snapTo((pull.value - dy).coerceIn(0f, height)) }
+                }
+
+                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                    if (pull.value <= 0f || available.y <= 0f) return Offset.Zero
+                    drag(available.y)
+                    return Offset(0f, available.y)
+                }
+
+                override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                    if (source != NestedScrollSource.UserInput || available.y >= 0f) return Offset.Zero
+                    drag(available.y)
+                    return Offset(0f, available.y)
+                }
+
+                override suspend fun onPreFling(available: Velocity): Velocity {
+                    if (pull.value <= 0f) return Velocity.Zero
+                    val open = pull.value > threshold
+                    scope.launch {
+                        pull.animateTo(if (open) height else 0f, tween(280))
+                        if (open) {
+                            nav.open("Discover")
+                            delay(100) // keep the cover up until the feed has drawn
+                            pull.snapTo(0f)
+                        }
+                    }
+                    return available
+                }
+            }
+        }
         NavHost(nav, startDestination = HOME) {
-            composable(HOME) { HomeScreen(vm, onOpen = { nav.open(it) }, onAsk = ask) }
+            composable(HOME, exitTransition = { if (targetState.destination.route == "Discover") ExitTransition.None else fadeOut(tween(700)) }) {
+                Box(Modifier.nestedScroll(swipe)) { HomeScreen(vm, onOpen = { nav.open(it) }, onAsk = ask) }
+            }
             composable("Friend") { FriendScreen(vm, home) }
             composable("Talk") { TalkScreen(vm) }
             composable("Local") { LocalScreen(vm.city, vm.here) { nav.open("SOS") } }
-            composable("Discover") { DiscoverScreen(vm.city, vm.here, onClose = home, onMap = { nav.open("Map") }, onAsk = ask) }
+            composable("Discover", enterTransition = { EnterTransition.None }) {
+                DiscoverScreen(vm.city, vm.here, onClose = home, onMap = { nav.open("Map") }, onAsk = ask) { seen ->
+                    vm.openStarters(seen)
+                    nav.open("Friend")
+                }
+            }
             composable("Trip") {
                 TripScreen(vm, onClose = home) { question, listText ->
                     nav.open("Friend")
@@ -108,6 +171,16 @@ fun CeppApp(vm: CeppViewModel) {
         // Full-screen screens have no dock, as in the PWA
         if (screen !in setOf("Friend", "Discover", "Trip", "SOS")) {
             Dock(screen, onSelect = { nav.open(it) }, Modifier.align(Alignment.BottomCenter))
+        }
+        // Cover that follows the finger, drawn above the dock
+        val first = vm.city.places.firstOrNull { it.image != null }?.image
+        if (first != null) {
+            val pulling by remember { derivedStateOf { pull.value > 0f } }
+            if (pulling) {
+                Box(Modifier.fillMaxSize().offset { IntOffset(0, (height - pull.value).toInt()) }.background(Color.Black)) {
+                    AssetImage(first, Modifier.fillMaxSize())
+                }
+            }
         }
     }
 }

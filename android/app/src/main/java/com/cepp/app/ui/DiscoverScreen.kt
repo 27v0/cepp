@@ -1,5 +1,16 @@
 package com.cepp.app.ui
 
+import android.os.SystemClock
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Velocity
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,11 +46,45 @@ import com.cepp.app.ui.theme.*
 
 /** Reels-style feed: one place per screen, swipe up for the next. Bundled photos, so it works offline. */
 @Composable
-fun DiscoverScreen(city: City, here: LatLng?, onClose: () -> Unit, onMap: () -> Unit, onAsk: (String) -> Unit) {
+fun DiscoverScreen(city: City, here: LatLng?, onClose: () -> Unit, onMap: () -> Unit, onAsk: (String) -> Unit, onFinish: (List<Place>) -> Unit) {
     val places = city.places.filter { it.image != null }
     val pager = rememberPagerState { places.size + 1 }
+    // dwell time per place: the one they stare at is the one they want to ask about
+    val dwell = remember { mutableMapOf<Int, Long>() }
+    fun seen() = dwell.filterValues { it > 400 }.entries.sortedByDescending { it.value }.map { places[it.key] }
+    LaunchedEffect(pager.settledPage) {
+        val page = pager.settledPage
+        if (page == places.size) {
+            delay(700) // let the card land, then hand over
+            onFinish(seen())
+        } else {
+            val since = SystemClock.elapsedRealtime()
+            try {
+                awaitCancellation()
+            } finally {
+                dwell[page] = (dwell[page] ?: 0L) + SystemClock.elapsedRealtime() - since
+            }
+        }
+    }
+    // Pulling down on the first reel returns home, mirroring the swipe up that opened it
+    val threshold = with(LocalDensity.current) { 90.dp.toPx() }
+    val pullDown = remember {
+        object : NestedScrollConnection {
+            var pulled = 0f
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && pager.currentPage == 0) pulled += available.y.coerceAtLeast(0f)
+                return Offset.Zero
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (pulled > threshold) onClose()
+                pulled = 0f
+                return Velocity.Zero
+            }
+        }
+    }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        VerticalPager(pager) { page ->
+        VerticalPager(pager, Modifier.nestedScroll(pullDown)) { page ->
             if (page < places.size) {
                 Reel(places[page], here, page, places.size, onMap) {
                     onAsk("Tell me the story of ${places[page].name} (${places[page].localName}) and what I should watch out for on-site.")
@@ -54,7 +99,7 @@ fun DiscoverScreen(city: City, here: LatLng?, onClose: () -> Unit, onMap: () -> 
                         "That's ${places.size} places. Tell me what you liked.",
                         fontFamily = InstrumentSerif, fontSize = 34.sp, lineHeight = 37.sp, textAlign = TextAlign.Center,
                     )
-                    Pill("Talk to Cepp", Ink, Color.White, Modifier.padding(top = 20.dp)) { onAsk("") }
+                    Pill("Talk to Cepp", Ink, Color.White, Modifier.padding(top = 20.dp)) { onFinish(seen()) }
                 }
             }
         }

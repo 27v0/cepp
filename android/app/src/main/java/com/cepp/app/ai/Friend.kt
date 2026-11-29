@@ -177,3 +177,39 @@ suspend fun translate(city: City, phrase: String, toLocal: Boolean): Translation
         Origin.CITY_FILE,
     )
 }
+
+/** Port of starterTemplates in web/src/services/hybridAI.ts. */
+fun starterTemplates(seen: List<String>): List<String> {
+    val names = seen.map { it.substringBefore('(').trim() }
+    val a = names.getOrNull(0) ?: return emptyList()
+    val b = names.getOrNull(1)
+    val c = names.getOrNull(2)
+    return listOfNotNull(
+        "Is $a worth it, and when should I go?",
+        b?.let { "I liked $a and $it. Can I do both in one day?" },
+        c?.let { "What should I know before visiting $it?" },
+        "What's good to eat near $a?",
+    )
+}
+
+/** AI-written starters about what they lingered on; null keeps the templates. */
+@OptIn(PublicPreviewAPI::class)
+suspend fun startersFor(city: City, seen: List<Place>): List<String>? {
+    val list = seen.take(4).mapIndexed { i, p -> "${i + 1}. ${p.name}: ${p.summary}" }.joinToString("\n")
+    val prompt = "A traveler in ${city.name} just browsed photos and lingered longest on these places (most interest first):\n$list\n" +
+        "Write 4 short questions (max 11 words each) THEY would ask a local friend next. At least two must be about place 1. " +
+        "Practical, specific, curious. English. One per line, no numbering, no quotes."
+    return try {
+        withTimeoutOrNull(10_000) { model(false).generateContent(prompt).text }
+            ?.lines()
+            ?.map { it.trim().replace(Regex("^[-*•\\d.)\\s]+"), "").trim('"', '\'') }
+            ?.filter { it.length in 9..89 }
+            ?.take(4)
+            ?.takeIf { it.size >= 2 }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w("Cepp", "starters failed", e)
+        null
+    }
+}

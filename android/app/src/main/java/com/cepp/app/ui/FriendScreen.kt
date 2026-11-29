@@ -45,7 +45,7 @@ import com.cepp.app.ai.Origin
 import com.cepp.app.ui.theme.*
 import java.util.Locale
 
-private val starters = listOf(
+private val defaultStarters = listOf(
     "Where do locals eat testi kebab?",
     "Best spot for sunrise balloons tomorrow?",
     "I have 3 hours, what should I see?",
@@ -57,6 +57,7 @@ private val starters = listOf(
 fun FriendScreen(vm: CeppViewModel, onClose: () -> Unit) {
     var planMode by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    val fresh = vm.messages.isEmpty() || vm.starters != null
     LaunchedEffect(vm.messages.size, vm.thinking) {
         val count = vm.messages.size + if (vm.thinking) 1 else 0
         if (count > 0) listState.animateScrollToItem(count - 1)
@@ -75,9 +76,9 @@ fun FriendScreen(vm: CeppViewModel, onClose: () -> Unit) {
             else RoundButton(R.drawable.ic_square_pen, "New conversation", onClick = vm::newChat)
         }
 
-        if (vm.messages.isEmpty()) {
+        if (fresh) {
             Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Bottom) {
-                starters.chunked(2).forEach { pair ->
+                (vm.starters ?: defaultStarters).chunked(2).forEach { pair ->
                     Row(
                         Modifier.padding(bottom = 8.dp).height(IntrinsicSize.Min),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),

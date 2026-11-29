@@ -1,5 +1,8 @@
 package com.cepp.app
 
+import com.cepp.app.ai.starterTemplates
+import com.cepp.app.ai.startersFor
+import com.cepp.app.data.Place
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Application
@@ -54,10 +57,24 @@ class CeppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { prepareOnDevice { deviceAi = it } }
     }
 
+    /** Set after the Discover feed: the chat opens on starter questions even if there is history. */
+    var starters by mutableStateOf<List<String>?>(null)
+    private var startersJob: Job? = null
+
+    fun openStarters(seen: List<Place>) {
+        startersJob?.cancel()
+        val templates = starterTemplates(seen.map { it.name })
+        starters = templates.ifEmpty { null }
+        if (seen.isNotEmpty()) startersJob = viewModelScope.launch {
+            startersFor(city, seen)?.let { if (starters != null) starters = it }
+        }
+    }
+
     fun send(question: String, deepPlan: Boolean = false, extra: String? = null) {
         val text = question.trim()
         if (text.isEmpty() || thinking) return
         val history = messages.map { it.fromUser to it.text }
+        starters = null
         messages.add(Message(true, text))
         draft = ""
         thinking = true
