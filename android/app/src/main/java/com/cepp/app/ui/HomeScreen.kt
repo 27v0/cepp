@@ -1,11 +1,14 @@
 package com.cepp.app.ui
 
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.Image
 import android.widget.Toast
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -47,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.cepp.app.CeppViewModel
+import com.cepp.app.Message
 import com.cepp.app.MapRoute
 import com.cepp.app.R
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -96,7 +100,13 @@ fun HomeScreen(vm: CeppViewModel, onOpen: (String) -> Unit, onAsk: (String) -> U
                         vm.mapRoute = MapRoute(place.name, listOf(place))
                         onOpen("Map")
                     }, Modifier.width(half).fillMaxHeight())
-                    FriendTile(city, vm.here, vm.suggestion, onAsk, Modifier.width(half).fillMaxHeight())
+                    FriendTile(city, vm.here, vm.suggestion, { idea ->
+                        // the chat opens as the card shows it: Cepp's message, then our "Yes!"
+                        val free = !vm.thinking
+                        if (free) vm.messages.add(Message(false, idea))
+                        onAsk(if (free) "" else vm.draft) // open the chat without leaving a draft behind
+                        if (free) vm.send("Yes!", extra = "The traveler said yes to your last suggestion: \"$idea\" Tell them only how to do exactly that and what to know, in a few short lines.")
+                    }, Modifier.width(half).fillMaxHeight())
                 }
                 val showRoute: (Route?) -> Unit = { route ->
                     vm.mapRoute = route?.let { MapRoute(it.title, it.stops) }
@@ -185,29 +195,39 @@ private fun Hero(vm: CeppViewModel, onOpen: (String) -> Unit, modifier: Modifier
 }
 
 @Composable
-private fun FriendTile(city: City, here: LatLng?, idea: String?, onAsk: (String) -> Unit, modifier: Modifier) {
+private fun FriendTile(city: City, here: LatLng?, idea: String?, onYes: (String) -> Unit, modifier: Modifier) {
     val rule = remember(city, here) { city.suggestion(LocalTime.now().hour, here) }
     val suggestion = if (idea == null) rule else rule.copy(text = idea)
     Column(
-        modifier.panel().clickable(onClickLabel = "Ask Cepp how") { onAsk("${suggestion.text} Tell me more: how do I get there and what should I know?") }.padding(12.dp),
+        modifier.panel().clickable(onClickLabel = "Answer yes to Cepp") { onYes(suggestion.text) }.padding(12.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Label(suggestion.label, 9.sp)
-        // looks like a message waiting to be sent
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            // Cepp's profile picture: the white mark on the painted sky
+            Box(Modifier.size(24.dp).clip(CircleShape), Alignment.Center) {
+                Image(painterResource(R.drawable.cepp_logo_sky), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                Icon(painterResource(R.drawable.ic_cepp), null, Modifier.size(15.dp), tint = Color.White)
+            }
+            Text("Cepp:", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        }
+        // a message from Cepp, and our answer typed and waiting to be sent
         Text(
-            "“${suggestion.text}”",
+            suggestion.text,
             Modifier.weight(1f, fill = false) // large font: cut the text, not the row under it
-                .padding(vertical = 6.dp)
-                .background(Ink, RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp))
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(vertical = 4.dp)
+                .background(Ink, RoundedCornerShape(18.dp, 18.dp, 18.dp, 4.dp))
+                .padding(horizontal = 10.dp, vertical = 8.dp),
             color = Color.White,
-            fontSize = 14.sp,
-            lineHeight = 18.sp,
+            fontSize = 13.sp,
+            lineHeight = 16.sp,
             maxLines = 5,
             overflow = TextOverflow.Ellipsis,
         )
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Label("Ask Cepp how", 8.sp, modifier = Modifier.weight(1f))
+        Row(
+            Modifier.fillMaxWidth().border(1.dp, Ink.copy(alpha = 0.25f), CircleShape).padding(start = 14.dp, top = 3.dp, end = 3.dp, bottom = 3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Yes!", Modifier.weight(1f), color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             Box(Modifier.size(28.dp).background(Red, CircleShape), Alignment.Center) {
                 Icon(painterResource(R.drawable.ic_arrow_up), null, Modifier.size(16.dp), tint = Color.White)
             }

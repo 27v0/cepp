@@ -68,13 +68,27 @@ struct HomeView: View {
                     .accessibilityElement(children: .combine)
 
                 heading("Where should we go?")
-                Button { model.send("\(idea.text) Tell me more: how do I get there and what should I know?") } label: {
+                Button {
+                    // the chat opens as the card shows it: Cepp's message, then our "Yes!"
+                    if !model.thinking { model.messages.append(Message(fromUser: false, text: idea.text)) }
+                    model.send("Yes!")
+                } label: {
                     VStack(alignment: .leading, spacing: 8) {
-                        label(idea.label)
-                        // looks like a message waiting to be sent
-                        Text("“\(idea.text)”").multilineTextAlignment(.leading).foregroundStyle(.white)
-                            .padding(12).background(Color.ink, in: RoundedRectangle(cornerRadius: 18))
-                        label("Ask Cepp how ↗")
+                        HStack(spacing: 6) {
+                            Image(systemName: "hexagon.fill").font(.system(size: 12)).foregroundStyle(.white).frame(width: 24, height: 24).background(Color.ink, in: Circle())
+                                .accessibilityHidden(true)
+                            Text("Cepp:").font(.subheadline.weight(.semibold)).foregroundStyle(Color.ink)
+                        }
+                        // a message from Cepp, and our answer typed and waiting to be sent
+                        Text(idea.text).multilineTextAlignment(.leading).foregroundStyle(.white)
+                            .padding(12).background(Color.ink, in: UnevenRoundedRectangle(topLeadingRadius: 18, bottomLeadingRadius: 4, bottomTrailingRadius: 18, topTrailingRadius: 18))
+                        HStack {
+                            Text("Yes!").fontWeight(.semibold).foregroundStyle(Color.ink)
+                            Spacer()
+                            Image(systemName: "arrow.up").foregroundStyle(.white).frame(width: 28, height: 28).background(Color.sos, in: Circle())
+                        }
+                        .padding(.leading, 14).padding(3)
+                        .overlay(Capsule().stroke(Color.ink.opacity(0.25)))
                     }.panel()
                 }
 
