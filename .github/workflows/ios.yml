@@ -1,7 +1,7 @@
 name: iOS
 on:
   push:
-    paths: ["ios/**", ".github/workflows/ios.yml", "web/src/data/cities/cappadocia.md"]
+    paths: ["ios/**", ".github/workflows/ios.yml", "web/src/data/cities/cappadocia.md", "android/app/src/main/assets/map/cappadocia.sos.json"]
   workflow_dispatch:
 permissions:
   contents: read

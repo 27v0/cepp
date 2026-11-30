@@ -4,7 +4,7 @@ extension Color {
     private static func hex(_ v: Int) -> Color {
         Color(red: Double(v >> 16 & 255) / 255, green: Double(v >> 8 & 255) / 255, blue: Double(v & 255) / 255)
     }
-    static let paper = hex(0xE6E4DE), card = hex(0xF7F6F2), ink = hex(0x111111), muted = hex(0x6B6A66), sos = hex(0xD71921)
+    static let paper = hex(0xF3F2EF), card = hex(0xFDFDFC), ink = hex(0x111111), muted = hex(0x6B6A66), sos = hex(0xD71921)
 }
 
 extension View {
@@ -44,6 +44,10 @@ struct RootView: View {
     }
 }
 
+private func heading(_ text: String) -> some View {
+    Text(text).font(.headline).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
+}
+
 struct HomeView: View {
     @Environment(Model.self) private var model
     let onSos: () -> Void
@@ -63,14 +67,18 @@ struct HomeView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 26))
                     .accessibilityElement(children: .combine)
 
+                heading("Where should we go?")
                 Button { model.send("\(idea.text) Tell me more: how do I get there and what should I know?") } label: {
                     VStack(alignment: .leading, spacing: 8) {
-                        label("Idea · \(idea.label)")
-                        Text(idea.text).font(.system(.title3, design: .serif)).multilineTextAlignment(.leading)
+                        label(idea.label)
+                        // looks like a message waiting to be sent
+                        Text("“\(idea.text)”").multilineTextAlignment(.leading).foregroundStyle(.white)
+                            .padding(12).background(Color.ink, in: RoundedRectangle(cornerRadius: 18))
                         label("Ask Cepp how ↗")
                     }.panel()
                 }
 
+                heading("Essentials of the city")
                 // press and hold, so it can't fire from a stray tap
                 Text("HOLD FOR SOS").font(.headline).foregroundStyle(.white)
                     .frame(maxWidth: .infinity).frame(height: 56).background(Color.sos, in: Capsule())
@@ -79,7 +87,7 @@ struct HomeView: View {
                     .accessibilityAddTraits(.isButton)
                     .accessibilityAction(.default, onSos)
 
-                label(model.here == nil ? "Places" : "Nearest first").frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
+                heading(model.here == nil ? "Places" : "Go to: nearest first")
                 ForEach(places) { place in
                     Button { model.send("Tell me the story of \(place.name) (\(place.localName)) and what I should watch out for on-site.") } label: {
                         HStack(spacing: 12) {
@@ -110,7 +118,7 @@ struct ChatView: View {
                 ScrollView {
                     VStack(spacing: 10) {
                         if model.messages.isEmpty {
-                            Text("Ask me anything about \(model.city.name).").font(.system(.title, design: .serif)).foregroundStyle(Color.muted).padding(.top, 60)
+                            Text("Ask me anything about \(model.city.name).").font(.title2.weight(.semibold)).foregroundStyle(Color.muted).padding(.top, 60)
                         }
                         ForEach(model.messages) { m in
                             VStack(alignment: .leading, spacing: 6) {

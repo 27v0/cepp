@@ -1,23 +1,21 @@
 import SwiftUI
 
-/// Works offline. Numbers come from the hand-checked city file, never from the AI.
+/// Position, numbers and hospitals work offline and never come from the AI.
 struct SosView: View {
     @Environment(Model.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @State private var ai: (text: String, origin: Origin)?
+    @State private var address: SosAddress?
+    @State private var writing = false
     @State private var copied = false
 
     var body: some View {
         let city = model.city
         let here = model.here
         let number = city.emergency.range(of: "\\d{3,}", options: .regularExpression).map { String(city.emergency[$0]) } ?? "112"
-        let english = here.flatMap { at in
-            city.places.min { distanceKm($0.coords, at) < distanceKm($1.coords, at) }.map {
-                "I need help. I am \(formatKm(distanceKm($0.coords, at))) \(compassWord(bearingDeg($0.coords, at))) of \($0.name)."
-            }
-        }
-        let local = ai?.text ?? here.map { turkishHelp(city, $0) }
+        // the sentence exists only when a model wrote it and it passed the check
+        let english = ai == nil ? nil : address?.english
         let coords = here.map { String(format: "%.5f, %.5f", $0.lat, $0.lng) }
         let hospitals = city.help.filter { $0.kind == "hospital" && $0.er && $0.phone != nil }
             .sorted { a, b in here.map { distanceKm($0, a.coords) < distanceKm($0, b.coords) } ?? false }
@@ -29,7 +27,7 @@ struct SosView: View {
                     Spacer()
                     Button { dismiss() } label: { Image(systemName: "xmark.circle.fill").font(.title) }.accessibilityLabel("Close emergency card")
                 }
-                Text("Stay where you are if you can. Call first, then read the lines below to the operator.")
+                Text("Stay where you are if you can. Call first, then give the operator your position below.")
 
                 Button { call(number) } label: {
                     HStack {
@@ -41,7 +39,6 @@ struct SosView: View {
 
                 box("Your position · GPS (no signal needed)") {
                     if let here, let coords {
-                        if let area = city.areaName(here) { Text("Near \(area)").font(.title2.weight(.semibold)) }
                         Text(coords).font(.title3.weight(.semibold)).textSelection(.enabled)
                         Text("±\(Int(model.accuracy)) m").font(.caption)
                     } else {
@@ -49,10 +46,11 @@ struct SosView: View {
                     }
                 }
 
-                if let local {
-                    line(local, "tr-TR", ai == nil ? "Say this in Turkish" : ai?.origin == .onDevice ? "Say this · written on this phone" : "Say this · Gemini cloud")
+                if writing { label("Writing your sentence from the map…", .white.opacity(0.8)) }
+                if let ai {
+                    line(ai.text, "tr-TR", ai.origin == .onDevice ? "Say this · written on this phone" : "Say this · Gemini cloud")
+                    if let english { line(english, "en-US", "In English") }
                 }
-                if let english { line(english, "en-US", "In English") }
 
                 box("Nearest hospitals with emergency department") {
                     ForEach(hospitals, id: \.name) { hospital in
@@ -69,7 +67,7 @@ struct SosView: View {
 
                 Button(copied ? "Copied. Paste into SMS" : "Copy SOS text message") {
                     UIPasteboard.general.string = ["SOS — I need help.", english, coords.map { "GPS: \($0)" },
-                        coords.map { "https://maps.google.com/?q=\($0.replacingOccurrences(of: " ", with: ""))" }, local]
+                        coords.map { "https://maps.google.com/?q=\($0.replacingOccurrences(of: " ", with: ""))" }, ai?.text]
                         .compactMap { $0 }.joined(separator: "\n")
                     copied = true
                 }.fontWeight(.semibold).frame(maxWidth: .infinity).padding(16).overlay(Capsule().stroke(.white))
@@ -78,10 +76,20 @@ struct SosView: View {
         .foregroundStyle(.white)
         .background(Color.sos)
         // once per opening, on the first fix only
-        .task(id: here != nil) {
-            guard let at = model.here, ai == nil else { return }
-            ai = await model.city.describeLocation(sosFacts(model.city, at))
-        }
+        .task(id: here != nil) { await describe() }
+    }
+
+    /// The call for help is Turkish and the baked map covers Cappadocia only.
+    private func describe() async {
+        guard let at = model.here, ai == nil, model.city.language == "Turkish",
+              let url = Bundle.main.url(forResource: "cappadocia.sos", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let map = try? JSONDecoder().decode(SosMap.self, from: data),
+              let found = map.address(at, accuracy: model.accuracy) else { return }
+        address = found
+        writing = true
+        ai = await model.city.describeLocation(found)
+        writing = false
     }
 
     private func call(_ number: String) {

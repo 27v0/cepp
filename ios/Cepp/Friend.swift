@@ -57,7 +57,7 @@ extension City {
     private func prompt(_ question: String, history: [(user: Bool, text: String)]) -> String {
         let q = question.lowercased()
         let spots = relevant(question).prefix(2)
-            .map { "- \($0.place.name) (\($0.place.signal), \($0.place.duration)): \($0.place.summary) \($0.place.tip)" }
+            .map { "- \($0.place.name) (signal: \($0.place.signal), visit time once there, not travel time: \($0.place.duration)): \($0.place.summary) \($0.place.tip)" }
         let knowHow = local
             .filter { s in topics.contains { s.title.lowercased().contains($0.0) && q.range(of: $0.1, options: .regularExpression) != nil } }
             .flatMap { s in s.lines.map { "- [\(s.title)] \($0)" } }
@@ -97,16 +97,19 @@ extension City {
         return (match.map { toLocal ? $0.local : $0.english } ?? "No AI right now. Try the phrasebook below.", .cityFile)
     }
 
-    /// On-device when the phone can, so the location never leaves it. Nil keeps the template sentence.
-    func describeLocation(_ facts: SosFacts) async -> (text: String, origin: Origin)? {
-        guard language == "Turkish" else { return nil }
-        let ask = "A tourist in \(name) is calling the 112 emergency operator. Write what they read out, in plain Turkish, first person, one short sentence after the opening.\n" +
-            "Start with exactly \"Yardıma ihtiyacım var.\" Then the PLACE with its \"say exactly\" phrase word for word. No scenery, no greeting, no GPS coordinates.\n" +
-            "Use ONLY the facts below. Do not add any number, name, direction or detail that is not in them. Write every number as digits, exactly as given.\n\n" + facts.line
+    /// Has the model write the call for help into the fixed template: on-device when the phone can, so the
+    /// location never leaves it. Nil (offline, or rejected) shows only the GPS position.
+    func describeLocation(_ address: SosAddress) async -> (text: String, origin: Origin)? {
+        let template = "Yardıma ihtiyacım var. \(address.slots.map { "{\($0.key)}" }.joined(separator: ", ")) civarındayım."
+        let ask = "Fill in this Turkish sentence for a call to the 112 emergency operator.\n" +
+            "Template: \(template)\n" +
+            address.slots.map { "{\($0.key)} = \($0.value)" }.joined(separator: "\n") +
+            "\nReply with the filled sentence only. Copy each value exactly. Add, remove or change nothing else."
         for _ in 0..<2 {
             guard let answer = try? await generate(ask, seconds: 12) else { return nil }
             let text = answer.text.trimmingCharacters(in: CharacterSet(charactersIn: "\"“”"))
-            if checkDescription(text, facts) { return (text, answer.origin) }
+            if checkSentence(text, address) { return (text, answer.origin) }
+            NSLog("CeppAI SOS sentence rejected: %@", text)
         }
         return nil
     }

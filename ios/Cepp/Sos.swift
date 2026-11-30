@@ -1,86 +1,85 @@
 import Foundation
 
-// Port of android/.../data/Sos.kt: code supplies every hard fact, the model only phrases them,
-// and its answer is checked against those facts.
+// Port of android/.../data/Sos.kt. What a rescuer can act on: province, district, village/neighbourhood,
+// street, all from OpenStreetMap (baked by web/scripts/sos-places.mjs). The model only writes them into
+// a fixed sentence.
 
-struct SosFacts {
-    let line: String
-    let allowedNumbers: Set<String>
-    /// distance → the only direction stem that may follow it
-    let dirAfter: [String: String]
-    let mustMention: String
+/// Lines are flat lat, lon, lat, lon…
+struct SosMap: Decodable {
+    struct District: Decodable { let name: String; let province: String; let lines: [[Double]] }
+    struct Spot: Decodable { let name: String; let kind: String; let at: [Double] }
+    struct Street: Decodable { let name: String; let line: [Double] }
+    let districts: [District]
+    let places: [Spot]
+    let streets: [Street]
 }
 
-private let tr = Locale(identifier: "tr-TR")
-private let vowels = "aeıioöuü"
-// Longest first, so "kuzeydoğusu" isn't read as "kuzey".
-private let stems = ["kuzeydoğu", "kuzeybatı", "güneydoğu", "güneybatı", "kuzey", "güney", "doğu", "batı"]
-private func stemOf(_ word: String) -> String? { stems.first { word.lowercased(with: tr).hasPrefix($0) } }
-private func front(_ dir: String) -> Bool { dir.range(of: "[eiöü][^aeıioöuü]*$", options: .regularExpression) != nil }
+/// Slot name → value, broadest first. Only what the map actually knows.
+struct SosAddress {
+    let slots: [(key: String, value: String)]
+    var sentence: String { "Yardıma ihtiyacım var. \(slots.map(\.value).joined(separator: ", ")) civarındayım." }
+    var english: String { "I need help. I am near \(slots.reversed().map(\.value).joined(separator: ", "))." }
+}
 
-/// "Uçhisar Kalesi" → "Uçhisar Kalesi’nin"
-func genitive(_ name: String) -> String {
-    let low = name.lowercased(with: tr)
-    let v: String
-    switch low.last(where: { vowels.contains($0) }) {
-    case "a", "ı": v = "ı"
-    case "o", "u": v = "u"
-    case "ö", "ü": v = "ü"
-    default: v = "i"
+/// Ray casting over the loose outline segments; their order does not matter.
+private func contains(_ district: SosMap.District, _ at: LatLng) -> Bool {
+    var inside = false
+    for l in district.lines {
+        for i in stride(from: 0, to: l.count - 2, by: 2) {
+            let (y1, x1, y2, x2) = (l[i], l[i + 1], l[i + 2], l[i + 3])
+            if (y1 > at.lat) != (y2 > at.lat), at.lng < x1 + (at.lat - y1) / (y2 - y1) * (x2 - x1) { inside.toggle() }
+        }
     }
-    let buffer = low.last.map { vowels.contains($0) } == true ? "n" : ""
-    return "\(name)’\(buffer)\(v)n"
+    return inside
 }
 
-private func trDistance(_ km: Double) -> String {
-    km < 1 ? "\(max(10, Int((km * 100).rounded()) * 10)) m" : String(format: "%.1f km", km).replacingOccurrences(of: ".", with: ",")
+private func metersToLine(_ at: LatLng, _ line: [Double]) -> Double {
+    let kx = 111_320 * cos(at.lat * .pi / 180), ky = 110_540.0
+    var best = Double.greatestFiniteMagnitude
+    for i in stride(from: 0, to: line.count - 2, by: 2) {
+        let ax = (line[i + 1] - at.lng) * kx, ay = (line[i] - at.lat) * ky
+        let dx = (line[i + 3] - at.lng) * kx - ax, dy = (line[i + 2] - at.lat) * ky - ay
+        let len = dx * dx + dy * dy
+        let t = len == 0 ? 0 : min(1, max(0, -(ax * dx + ay * dy) / len))
+        best = min(best, hypot(ax + t * dx, ay + t * dy))
+    }
+    return best
 }
 
-private func matches(_ pattern: String, in text: String) -> [[String]] {
-    let ns = text as NSString
-    return (try! NSRegularExpression(pattern: pattern)).matches(in: text, range: NSRange(location: 0, length: ns.length)).map { m in
-        (0..<m.numberOfRanges).map { ns.substring(with: m.range(at: $0)) }
+extension SosMap {
+    /// Nil outside the mapped districts: then only the GPS position is shown.
+    func address(_ at: LatLng, accuracy: Double) -> SosAddress? {
+        guard let district = districts.first(where: { contains($0, at) }) else { return nil }
+        let villageKinds: Set = ["town", "village", "hamlet"]
+        func nearest(_ withinKm: Double, village: Bool) -> String? {
+            places
+                .filter { villageKinds.contains($0.kind) == village }
+                .map { (spot: $0, at: LatLng(lat: $0.at[0], lng: $0.at[1])) }
+                .filter { distanceKm($0.at, at) < withinKm && contains(district, $0.at) }
+                .min { distanceKm($0.at, at) < distanceKm($1.at, at) }?.spot.name
+        }
+        let prefix = "\(district.province) "
+        let name = district.name.hasPrefix(prefix) ? String(district.name.dropFirst(prefix.count)) : district.name
+        var slots = [(key: "il", value: district.province), (key: "ilçe", value: name)]
+        if let village = nearest(2.5, village: true), village != name { slots.append((key: "köy", value: village)) }
+        if let quarter = nearest(0.6, village: false) {
+            slots.append((key: "mahalle", value: quarter.contains("Mahalle") ? quarter : "\(quarter) Mahallesi"))
+        }
+        // a poor fix would name the wrong street
+        if accuracy <= 100,
+           let street = streets.map({ (name: $0.name, away: metersToLine(at, $0.line)) }).min(by: { $0.away < $1.away }),
+           street.away < 80 {
+            slots.append((key: "sokak", value: street.name))
+        }
+        return SosAddress(slots: slots)
     }
 }
 
-private func nearest(_ city: City, _ at: LatLng) -> Place {
-    city.places.min { distanceKm($0.coords, at) < distanceKm($1.coords, at) }!
+private func plain(_ text: String) -> String {
+    text.lowercased(with: Locale(identifier: "tr-TR"))
+        .components(separatedBy: CharacterSet.alphanumerics.inverted)
+        .filter { !$0.isEmpty }.joined(separator: " ")
 }
 
-func sosFacts(_ city: City, _ at: LatLng) -> SosFacts {
-    let near = nearest(city, at)
-    let dist = trDistance(distanceKm(near.coords, at))
-    let dir = turkishDirection(bearingDeg(near.coords, at))
-    let name = near.localName.components(separatedBy: " (")[0]
-    let number = String(dist.split(separator: " ")[0])
-    let allowed = Set(["112", number] + matches("\\d+(?:,\\d+)?", in: name).map { $0[0] })
-    let iAm = dir + (front(dir) ? "ndeyim" : "ndayım")
-    return SosFacts(line: "PLACE: say exactly \"\(genitive(name)) \(dist) \(iAm)\".",
-                    allowedNumbers: allowed, dirAfter: [number: stemOf(dir)!], mustMention: name)
-}
-
-/// The no-AI call for help, in Turkish.
-func turkishHelp(_ city: City, _ at: LatLng) -> String {
-    let near = nearest(city, at)
-    let dir = turkishDirection(bearingDeg(near.coords, at))
-    return "Yardıma ihtiyacım var. \(near.localName.components(separatedBy: " (")[0]) yakınındayım, \(trDistance(distanceKm(near.coords, at))) \(dir)\(front(dir) ? "nde" : "nda")."
-}
-
-/// Rejects a number not in the facts, a direction on the wrong distance, or no nearest place.
-func checkDescription(_ text: String, _ facts: SosFacts) -> Bool {
-    func dotless(_ s: String) -> String { s.replacingOccurrences(of: ".", with: ",") }
-    if !matches("\\d+(?:[.,]\\d+)?", in: text).allSatisfy({ facts.allowedNumbers.contains(dotless($0[0])) }) { return false }
-    let dirWords = matches("\\p{L}+", in: text).filter { stemOf($0[0]) != nil }.count
-    var checked = 0
-    for m in matches("(\\d+(?:[.,]\\d+)?)\\s*(?:m|km|metre|kilometre)\\s+(\\p{L}+)", in: text) {
-        guard let stem = stemOf(m[2]) else { continue }
-        if facts.dirAfter[dotless(m[1])] != stem { return false }
-        checked += 1
-    }
-    // numbers spelled out would slip past the digit check; English words mean it ignored the language
-    let spelled = "iki|üç|dört|beş|yedi|sekiz|dokuz|yirmi|otuz|kırk|elli|altmış|yetmiş|seksen|doksan|yüz|bin|two|three|four|five|ten|twenty|thirty|forty|fifty|hundred"
-    if !matches("(?<!\\p{L})(\(spelled))(?!\\p{L})", in: text.lowercased(with: tr)).isEmpty { return false }
-    if !matches("(?<!\\p{L})(the|and|with|of|is|am|on|road|near|I)(?!\\p{L})", in: text).isEmpty { return false }
-    if dirWords != checked { return false }
-    return text.lowercased(with: tr).contains(facts.mustMention.lowercased(with: tr).components(separatedBy: " ")[0])
-}
+/// Anything but the template with the map's values (punctuation and case aside) is rejected.
+func checkSentence(_ text: String, _ address: SosAddress) -> Bool { plain(text) == plain(address.sentence) }

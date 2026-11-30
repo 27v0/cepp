@@ -16,6 +16,8 @@ targets:
       - path: ../web/src/data/cities/cappadocia.md
         buildPhase: resources
       - path: ../web/public/images/cappadocia-cover.jpg
+      - path: ../android/app/src/main/assets/map/cappadocia.sos.json
+        buildPhase: resources
       - path: ../web/public/images/places
         type: folder
     dependencies:

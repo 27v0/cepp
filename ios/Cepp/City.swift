@@ -13,7 +13,6 @@ struct Place: Identifiable {
 
 struct Activity { let id, title: String; let at, time: String? }
 struct Phrase { let category, english, local, phonetic: String }
-struct Town { let name: String; let coords: LatLng }
 struct HelpPlace { let kind, name: String; let coords: LatLng; let phone: String?; let er: Bool }
 struct LocalSection { let title: String; let lines: [String] }
 
@@ -24,7 +23,6 @@ struct City {
     let activities: [Activity]
     let phrases: [Phrase]
     let local: [LocalSection]
-    let towns: [Town]
     let help: [HelpPlace]
 }
 
@@ -93,10 +91,6 @@ func parseCity(_ markdown: String) -> City {
         guard line.hasPrefix("|"), c.count >= 7, c[1] != "id", !c[1].hasPrefix("-") else { return nil }
         return Phrase(category: c[2], english: c[3], local: c[4], phonetic: c[5])
     }
-    let towns: [Town] = bullets(sections["Towns"] ?? []).compactMap { b in
-        let p = b.components(separatedBy: ": ")
-        return p.count == 2 ? latLng(p[1]).map { Town(name: p[0], coords: $0) } : nil
-    }
     // "hospital | Name: lat, lng · phone · ER"
     let help: [HelpPlace] = bullets(sections["Help nearby"] ?? []).compactMap { b in
         let head = b.components(separatedBy: " | ")
@@ -115,7 +109,7 @@ func parseCity(_ markdown: String) -> City {
         friendVoice: (sections["Friend's voice"] ?? []).joined(separator: " ").trimmingCharacters(in: .whitespaces),
         tips: bullets(sections["Field tips"] ?? []), places: places, activities: activities, phrases: phrases,
         local: items("Like a local").map { LocalSection(title: $0.title, lines: bullets($0.body)) },
-        towns: towns, help: help)
+        help: help)
 }
 
 func distanceKm(_ a: LatLng, _ b: LatLng) -> Double {
@@ -134,7 +128,6 @@ func bearingDeg(_ from: LatLng, _ to: LatLng) -> Double {
 
 private func octant(_ deg: Double) -> Int { Int((deg / 45).rounded()) % 8 }
 func compassWord(_ deg: Double) -> String { ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][octant(deg)] }
-func turkishDirection(_ deg: Double) -> String { ["kuzeyi", "kuzeydoğusu", "doğusu", "güneydoğusu", "güneyi", "güneybatısı", "batısı", "kuzeybatısı"][octant(deg)] }
 
 func formatKm(_ km: Double) -> String {
     km < 1 ? "\(Int((km * 1000).rounded())) m" : String(format: km < 10 ? "%.1f km" : "%.0f km", km)
@@ -144,12 +137,6 @@ extension City {
     var center: LatLng {
         LatLng(lat: places.map(\.coords.lat).reduce(0, +) / Double(places.count),
                lng: places.map(\.coords.lng).reduce(0, +) / Double(places.count))
-    }
-
-    /// The closest village, only if it is close enough to help a rescuer.
-    func areaName(_ at: LatLng) -> String? {
-        towns.min { distanceKm($0.coords, at) < distanceKm($1.coords, at) }
-            .flatMap { distanceKm($0.coords, at) < 10 ? $0.name : nil }
     }
 
     /// Time-of-day pick from the city file only, no AI.
