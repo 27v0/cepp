@@ -92,7 +92,7 @@ function OriginMeta({ source, latencyMs }: { source?: InferenceOrigin; latencyMs
   if (!source) return null;
   const o = ORIGIN[source];
   return (
-    <div className="font-label mt-3 inline-flex items-center gap-1.5 text-[9px] text-[var(--muted)]">
+    <div className="font-label mt-3 flex items-center gap-1.5 text-[9px] text-[var(--muted)]">
       <span className={`led ${o.led}`} />
       {o.label}
       {latencyMs ? <span className="font-mono normal-case tracking-normal">· {(latencyMs / 1000).toFixed(1)}s</span> : null}
