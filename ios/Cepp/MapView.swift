@@ -1,7 +1,7 @@
 import MapKit
 import SwiftUI
 
-// shortcut: Apple's map, so it needs signal; Android and the web ship an offline map
+// shortcut: only Cappadocia ships a map file; the other cities use Apple's map, which needs signal
 struct MapView: View {
     @Environment(Model.self) private var model
     @Environment(\.openURL) private var openURL
@@ -11,16 +11,11 @@ struct MapView: View {
     private var places: [Place] { model.route.isEmpty ? model.city.places : model.route }
 
     var body: some View {
-        Map(position: $camera) {
-            UserAnnotation()
-            ForEach(places) { place in
-                Annotation(place.name, coordinate: coordinate(place)) {
-                    Button { withAnimation { selected = place.id } } label: {
-                        fill(photo(place.image)).frame(width: selected == place.id ? 48 : 34, height: selected == place.id ? 48 : 34)
-                            .clipShape(Circle()).overlay(Circle().stroke(selected == place.id ? Color.sos : .white, lineWidth: 3)).shadow(radius: 3)
-                    }
-                    .accessibilityLabel(place.name)
-                }
+        Group {
+            if model.cityFile == "cappadocia" && OfflineMap.style != nil {
+                OfflineMap(places: places, selected: $selected).ignoresSafeArea(edges: .top)
+            } else {
+                appleMap
             }
         }
         .safeAreaInset(edge: .bottom) { cards }
@@ -42,6 +37,21 @@ struct MapView: View {
         .onChange(of: selected) {
             guard let place = places.first(where: { $0.id == selected }) else { return }
             withAnimation { camera = .region(MKCoordinateRegion(center: coordinate(place), latitudinalMeters: 8000, longitudinalMeters: 8000)) }
+        }
+    }
+
+    private var appleMap: some View {
+        Map(position: $camera) {
+            UserAnnotation()
+            ForEach(places) { place in
+                Annotation(place.name, coordinate: coordinate(place)) {
+                    Button { withAnimation { selected = place.id } } label: {
+                        fill(photo(place.image)).frame(width: selected == place.id ? 48 : 34, height: selected == place.id ? 48 : 34)
+                            .clipShape(Circle()).overlay(Circle().stroke(selected == place.id ? Color.sos : .white, lineWidth: 3)).shadow(radius: 3)
+                    }
+                    .accessibilityLabel(place.name)
+                }
+            }
         }
     }
 
