@@ -51,23 +51,18 @@ function buildCompactPackContext(pack: FieldPack, query: string, compact = false
     )
     .join('\n');
 
-  // Local know-how from the hand-checked city file: only the sections this question touches
-  const TOPICS: [RegExp, RegExp][] = [
-    [/getting around/i, /(taxi|uber|bitaksi|bus|minibus|dolmu|get to|go to|airport|shuttle|scooter|atv|transport|ride|how (do|can) i get)/i],
-    [/apps/i, /(app|deliver|order food|yemeksepeti|maps?\b|whatsapp|grocer)/i],
-    [/money/i, /(money|cash|card|tip|atm|pass|museum|price|cost|pay|lira)/i],
-    [/manners/i, /(mosque|dress|tea|çay|bargain|haggle|photo|polite|etiquette|custom)/i],
-    [/fall for/i, /(scam|cheap|safe|water|guide|book|tour|trap|rip)/i],
-  ];
-  const localLines = (pack.local ?? [])
-    .filter((sec) => TOPICS.some(([title, re]) => title.test(sec.title) && re.test(q)))
-    .flatMap((sec) => sec.items.map((it) => `- [${sec.title}] ${it.name ? `${it.name}: ` : ''}${it.text}`));
+  // The whole city file is small: always send the local know-how and a name-only index of every place
+  const localLines = (pack.local ?? []).flatMap((sec) =>
+    sec.items.map((it) => `- [${sec.title}] ${it.name ? `${it.name}: ` : ''}${it.text}`)
+  );
+  const index = pack.landmarks.map((l) => `${l.name} (${l.category}, ${l.duration})`).join('; ');
 
   return [
     `Destination: ${pack.destination}, ${pack.country} (Emergency: ${pack.emergencyNumber}).`,
     pack.friendVoice && !compact ? `How a local sees it: ${pack.friendVoice}` : '',
     localLines.length ? `Local know-how (verified, use it):\n${localLines.join('\n')}` : '',
-    compact ? '' : `Key Offline Safety Tips: ${pack.offlineTips.join(' ')}`,
+    `Field tips: ${pack.offlineTips.join(' ')}`,
+    `All places you know: ${index}`,
     `Relevant Spots:\n${landmarkText}`,
   ]
     .filter(Boolean)
@@ -154,7 +149,9 @@ export async function askHybridGuide(
 
   const prompt = [
     `You are Cepp: the traveler's friend who lives in ${pack.destination} and knows it inside out. Talk like a warm, honest local friend (not a brochure): give your real recommendation, say what to skip, mention timing and small insider tips.`,
-    `Answer in the SAME language as the traveler's question (e.g., English, German, Spanish, French, Japanese, or Turkish) using the field pack below. Keep answers clear, practical, and scannable (short paragraphs or bullets).`,
+    `Answer in the SAME language as the traveler's question (e.g., English, German, Spanish, French, Japanese, or Turkish) using the field pack below. Keep answers clear and practical.`,
+    `Right now it is ${new Date().toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}. Mind the season, daylight and opening times.`,
+    options.forceCloud || options.extraContext ? '' : 'How you talk: lead with ONE clear pick and why. At most 80 words unless asked for a plan. No greeting, no "great question", no headings. Plain words, like a text from a friend. Ask at most one short question, at the end, only if it changes your advice. If the field pack does not cover it, say you are not sure.',
     `Never invent phone numbers, prices, or business names that are not in the field pack; if unsure, say so and suggest asking the hotel.`,
     options.forceCloud
       ? `The traveler requested a DEEP CLOUD PLAN. Provide a structured, detailed itinerary with timing, logistics, and backup options.`

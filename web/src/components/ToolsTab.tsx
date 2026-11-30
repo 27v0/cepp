@@ -133,7 +133,7 @@ interface WeatherCache {
   now: { t: number; code: number; wind: number };
   days: { date: string; max: number; min: number; code: number }[];
 }
-const WMO: [number, string][] = [[0, 'Clear'], [1, 'Mostly clear'], [2, 'Partly cloudy'], [3, 'Overcast'], [45, 'Fog'], [51, 'Drizzle'], [61, 'Rain'], [71, 'Snow'], [80, 'Showers'], [95, 'Storm']];
+const WMO: [number, string][] = [[0, 'Clear'], [1, 'Mostly clear'], [2, 'Partly cloudy'], [3, 'Overcast'], [45, 'Fog'], [51, 'Drizzle'], [61, 'Rain'], [71, 'Snow'], [80, 'Showers'], [85, 'Snow showers'], [95, 'Storm']];
 const wmo = (c: number) => [...WMO].reverse().find(([k]) => c >= k)?.[1] ?? '—';
 
 function WeatherTool({ pack, online }: { pack: FieldPack; online: boolean }) {

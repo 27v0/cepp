@@ -59,7 +59,7 @@ struct TalkView: View {
         VStack(spacing: 6) {
             HStack(spacing: 18) {
                 Image(systemName: "person.fill").font(.system(size: 56)).foregroundStyle(Color.ink)
-                Image(systemName: "iphone").font(.system(size: 44)).foregroundStyle(Color.ink)
+                Image(systemName: "iphone.landscape").font(.system(size: 44)).foregroundStyle(Color.ink)
                 Image(systemName: "person.fill").font(.system(size: 56)).foregroundStyle(Color.sos)
             }.accessibilityHidden(true)
             Text("Put the phone between you").font(inter(18, 600))

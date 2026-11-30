@@ -39,14 +39,6 @@ private func generate(_ prompt: String, seconds: Double = 20) async throws -> (t
     }
 }
 
-private let topics = [
-    ("getting around", "taxi|uber|bus|minibus|dolmu|get to|go to|airport|shuttle|scooter|atv|transport|ride|how (do|can) i get"),
-    ("apps", "app|deliver|order food|maps?\\b|whatsapp|grocer"),
-    ("money", "money|cash|card|tip|atm|pass|museum|price|cost|pay|lira"),
-    ("manners", "mosque|dress|tea|çay|bargain|haggle|photo|polite|etiquette|custom"),
-    ("fall for", "scam|cheap|safe|water|guide|book|tour|trap|rip"),
-]
-
 extension City {
     /// The places a question is most likely about, best first.
     private func relevant(_ question: String) -> [(place: Place, score: Int)] {
@@ -60,19 +52,24 @@ extension City {
     }
 
     private func prompt(_ question: String, history: [(user: Bool, text: String)]) -> String {
-        let q = question.lowercased()
         let spots = relevant(question).prefix(2)
             .map { "- \($0.place.name) (signal: \($0.place.signal), visit time once there, not travel time: \($0.place.duration)): \($0.place.summary) \($0.place.tip)" }
-        let knowHow = local
-            .filter { s in topics.contains { s.title.lowercased().contains($0.0) && q.range(of: $0.1, options: .regularExpression) != nil } }
-            .flatMap { s in s.lines.map { "- [\(s.title)] \($0)" } }
+        // the whole city file is small: always send the local know-how and a name-only index of every place
+        let knowHow = local.flatMap { s in s.lines.map { "- [\(s.title)] \($0)" } }
+        let clock = DateFormatter()
+        clock.locale = Locale(identifier: "en_GB")
+        clock.dateFormat = "EEEE d MMMM, HH:mm"
         let recent = history.suffix(2).map { "\($0.user ? "User" : "Cepp"): \($0.text.prefix(140))" }
         return ([
             "You are Cepp: the traveler's friend who lives in \(name) and knows it inside out. Talk like a warm, honest local friend (not a brochure): give your real recommendation, say what to skip, mention timing and small insider tips.",
-            "Answer in the SAME language as the traveler's question using the field pack below. Keep answers clear, practical, and scannable (short paragraphs or bullets).",
+            "Answer in the SAME language as the traveler's question using the field pack below. Keep answers clear and practical.",
+            "Right now it is \(clock.string(from: Date())). Mind the season, daylight and opening times.",
+            "How you talk: lead with ONE clear pick and why. At most 80 words unless asked for a plan. No greeting, no \"great question\", no headings. Plain words, like a text from a friend. Ask at most one short question, at the end, only if it changes your advice. If the field pack does not cover it, say you are not sure.",
             "Never invent phone numbers, prices, or business names that are not in the field pack; if unsure, say so and suggest asking the hotel.",
             "\n--- FIELD PACK CONTEXT ---",
             "Destination: \(name), \(country) (Emergency: \(emergency)).",
+            "Field tips: \(tips.joined(separator: " "))",
+            "All places you know: \(places.map { "\($0.name) (\($0.category), \($0.duration))" }.joined(separator: "; "))",
         ] + (knowHow.isEmpty ? [] : ["Local know-how (verified, use it):"] + knowHow)
           + ["Relevant Spots:"] + spots
           + (recent.isEmpty ? [] : ["\n--- RECENT CHAT ---"] + recent)

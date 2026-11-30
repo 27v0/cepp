@@ -9,7 +9,7 @@ private struct Weather: Decodable {
 private struct Rates: Decodable { let rates: [String: Double] }
 
 private func weatherWord(_ code: Int) -> String {
-    [(0, "Clear"), (1, "Mostly clear"), (2, "Partly cloudy"), (3, "Overcast"), (45, "Fog"), (51, "Drizzle"), (61, "Rain"), (71, "Snow"), (80, "Showers"), (95, "Storm")]
+    [(0, "Clear"), (1, "Mostly clear"), (2, "Partly cloudy"), (3, "Overcast"), (45, "Fog"), (51, "Drizzle"), (61, "Rain"), (71, "Snow"), (80, "Showers"), (85, "Snow showers"), (95, "Storm")]
         .last { code >= $0.0 }?.1 ?? "Unknown"
 }
 

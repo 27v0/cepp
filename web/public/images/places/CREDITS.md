@@ -27,3 +27,15 @@ Photos from Wikimedia Commons, used under their stated licenses (resized).
 - `court-of-patriarchs.jpg`: Zion View from Bridge Mountain.jpg, by Zion National Park, CC BY 2.0, https://commons.wikimedia.org/wiki/File:Zion_View_from_Bridge_Mountain.jpg
 - `zion-watchman.jpg`: Utah - Springdale - The Watchman - Zion Canyon Views.jpg, by Jared, CC BY 2.0, https://commons.wikimedia.org/wiki/File:Utah_-_Springdale_-_The_Watchman_-_Zion_Canyon_Views.jpg
 - `checkerboard-mesa.jpg`: Checkerboard Mesa, Zion N.P. UT - panoramio.jpg, by Raymond M. Coveney, …, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Checkerboard_Mesa,_Zion_N.P._UT_-_panoramio.jpg
+- `zelve.jpg`: Zelve, Cappadocia 06.jpg, by Bernard Gagnon, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Zelve,_Cappadocia_06.jpg
+- `pigeon-valley.jpg`: Uçhisar Pigeon Valley Uçhisar west to Uçhisar east 0229.jpg, by Dosseman, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:U%C3%A7hisar_Pigeon_Valley_U%C3%A7hisar_west_to_U%C3%A7hisar_east_0229.jpg
+- `white-valley.jpg`: The White Valley, Cappadocia - panoramio.jpg, by More pics than views…, CC BY 3.0, https://commons.wikimedia.org/wiki/File:The_White_Valley,_Cappadocia_-_panoramio.jpg (cropped)
+- `devrent.jpg`: Devrent Valley High grounds in 2005 0059.jpg, by Dosseman, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Devrent_Valley_High_grounds_in_2005_0059.jpg
+- `uc-guzeller.jpg`: Cappadocia fairy chimneys.jpg, by Mavis741, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Cappadocia_fairy_chimneys.jpg
+- `ortahisar.jpg`: Cappadocia March 2006.jpg, by Brocken Inaglory, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Cappadocia_March_2006.jpg
+- `cavusin.jpg`: J22 248 Alt-Çavuşin.jpg, by Falk2, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:J22_248_Alt-%C3%87avu%C5%9Fin.jpg
+- `ozkonak.jpg`: Ciudad subterránea de Özkonak, Capadocia, Turquía, 2024-10-01, DD 36.jpg, by Diego Delso, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Ciudad_subterr%C3%A1nea_de_%C3%96zkonak,_Capadocia,_Turqu%C3%ADa,_2024-10-01,_DD_36.jpg
+- `selime.jpg`: Selime Manastırı - Selime Monastery - panoramio.jpg, by Tevfik Teker, CC BY 3.0, https://commons.wikimedia.org/wiki/File:Selime_Manast%C4%B1r%C4%B1_-_Selime_Monastery_-_panoramio.jpg
+- `soganli.jpg`: Kubbeli Kilise 06.jpg, by Bernard Gagnon, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Kubbeli_Kilise_06.jpg
+- `sobesos.jpg`: Capadoccia Jul 2023 23 01 09 731000.jpeg, by Robot8A, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Capadoccia_Jul_2023_23_01_09_731000.jpeg
+- `narli-lake.jpg`: Lake Nar - Narlıgöl.jpg, by Theugursevinc, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Lake_Nar_-_Narl%C4%B1g%C3%B6l.jpg

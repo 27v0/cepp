@@ -19,8 +19,21 @@ registerSW({
   },
 });
 
+// The app is drawn for a phone: on wide screens run it in a phone-sized iframe, so its fixed layers,
+// dvh heights and breakpoints all see a phone viewport.
+const framed = isApp && window === window.top && matchMedia('(min-width: 700px) and (pointer: fine)').matches;
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {isApp ? <App /> : <Landing />}
+    {framed ? (
+      <div className="flex h-[100dvh] items-center justify-center bg-[var(--ink)]">
+        <iframe
+          title="Cepp"
+          src={location.href}
+          allow="geolocation; microphone; camera; clipboard-write"
+          className="h-[min(940px,calc(100dvh-32px))] w-[480px] rounded-[32px] border-0 bg-[var(--paper)]"
+        />
+      </div>
+    ) : isApp ? <App /> : <Landing />}
   </StrictMode>
 );

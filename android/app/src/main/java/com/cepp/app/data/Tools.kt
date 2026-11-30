@@ -64,7 +64,7 @@ fun parseRates(body: String): Map<String, Double> = runCatching {
 
 fun weatherWord(code: Int) = listOf(
     0 to "Clear", 1 to "Mostly clear", 2 to "Partly cloudy", 3 to "Overcast", 45 to "Fog", 51 to "Drizzle",
-    61 to "Rain", 71 to "Snow", 80 to "Showers", 95 to "Storm",
+    61 to "Rain", 71 to "Snow", 80 to "Showers", 85 to "Snow showers", 95 to "Storm",
 ).lastOrNull { code >= it.first }?.second ?: "Unknown"
 
 fun parseLegs(body: String): Map<String, Leg> {

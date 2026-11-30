@@ -17,7 +17,7 @@ class CityTest {
     @Test
     fun parsesTheBundledCityFile() {
         assertEquals("Cappadocia", city.name)
-        assertEquals(11, city.places.size)
+        assertEquals(23, city.places.size)
         assertEquals(8, city.activities.size)
         assertEquals("Essentials", city.lists.first().title)
         assertEquals(8, city.tripItems(city.lists.first()).size)

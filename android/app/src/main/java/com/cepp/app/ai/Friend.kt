@@ -27,14 +27,6 @@ enum class Origin(val label: String) { ON_DEVICE("On-device"), CLOUD("Cloud"), C
 
 data class Answer(val text: String, val origin: Origin)
 
-private val topics = listOf(
-    "getting around" to Regex("taxi|uber|bitaksi|bus|minibus|dolmu|get to|go to|airport|shuttle|scooter|atv|transport|ride|how (do|can) i get"),
-    "apps" to Regex("app|deliver|order food|yemeksepeti|maps?\\b|whatsapp|grocer"),
-    "money" to Regex("money|cash|card|tip|atm|pass|museum|price|cost|pay|lira"),
-    "manners" to Regex("mosque|dress|tea|çay|bargain|haggle|photo|polite|etiquette|custom"),
-    "fall for" to Regex("scam|cheap|safe|water|guide|book|tour|trap|rip"),
-)
-
 /** The places a question is most likely about, best first. */
 private fun City.relevant(question: String): List<Pair<Place, Int>> {
     val q = question.lowercase()
@@ -47,7 +39,6 @@ private fun City.relevant(question: String): List<Pair<Place, Int>> {
 }
 
 fun City.prompt(question: String, history: List<Pair<Boolean, String>>, deepPlan: Boolean, extra: String? = null): String {
-    val q = question.lowercase()
     val spots = relevant(question).take(if (deepPlan) 4 else 2).joinToString("\n") { (p, _) ->
         if (deepPlan) {
             "- ${p.name} (${p.localName}, ${p.category}, signal: ${p.signal}, visit time once there (not travel time): ${p.duration}): ${p.summary} History: ${p.history} Tips: ${p.tip}"
@@ -55,12 +46,14 @@ fun City.prompt(question: String, history: List<Pair<Boolean, String>>, deepPlan
             "- ${p.name} (signal: ${p.signal}, visit time once there, not travel time: ${p.duration}): ${p.summary} ${p.tip}"
         }
     }
-    val knowHow = local
-        .filter { s -> topics.any { (title, re) -> title in s.title.lowercase() && re.containsMatchIn(q) } }
-        .flatMap { s -> s.items.map { "- [${s.title}] ${it.name}: ${it.text}" } }
+    // the whole city file is small: always send the local know-how and a name-only index of every place
+    val knowHow = local.flatMap { s -> s.items.map { "- [${s.title}] ${it.name}: ${it.text}" } }
+    val now = java.text.SimpleDateFormat("EEEE d MMMM, HH:mm", Locale.US).format(java.util.Date())
     return listOfNotNull(
         "You are Cepp: the traveler's friend who lives in $name and knows it inside out. Talk like a warm, honest local friend (not a brochure): give your real recommendation, say what to skip, mention timing and small insider tips.",
-        "Answer in the SAME language as the traveler's question using the field pack below. Keep answers clear, practical, and scannable (short paragraphs or bullets).",
+        "Answer in the SAME language as the traveler's question using the field pack below. Keep answers clear and practical.",
+        "Right now it is $now. Mind the season, daylight and opening times.",
+        if (deepPlan || extra != null) null else "How you talk: lead with ONE clear pick and why. At most 80 words unless asked for a plan. No greeting, no \"great question\", no headings. Plain words, like a text from a friend. Ask at most one short question, at the end, only if it changes your advice. If the field pack does not cover it, say you are not sure.",
         "Never invent phone numbers, prices, or business names that are not in the field pack; if unsure, say so and suggest asking the hotel.",
         if (deepPlan) "The traveler requested a DEEP CLOUD PLAN. Provide a structured, detailed itinerary with timing, logistics, and backup options."
         else "Prioritize fast, accurate field guidance suitable for a traveler walking on-site.",
@@ -68,7 +61,8 @@ fun City.prompt(question: String, history: List<Pair<Boolean, String>>, deepPlan
         "Destination: $name, $country (Emergency: $emergency).",
         friendVoice.takeIf { deepPlan && it.isNotEmpty() }?.let { "How a local sees it: $it" },
         knowHow.takeIf { it.isNotEmpty() }?.let { "Local know-how (verified, use it):\n" + it.joinToString("\n") },
-        if (deepPlan) "Key Offline Safety Tips: ${offlineTips.joinToString(" ")}" else null,
+        "Field tips: ${offlineTips.joinToString(" ")}",
+        "All places you know: ${places.joinToString("; ") { "${it.name} (${it.category}, ${it.duration})" }}",
         "Relevant Spots:\n$spots",
         extra?.let { "\n--- THE TRAVELER'S LIST (plan every item not marked already done) ---\n$it" },
         history.takeLast(2).takeIf { it.isNotEmpty() }?.let { turns ->

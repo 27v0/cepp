@@ -7,7 +7,7 @@ currency: Turkish Lira (TRY / ₺)
 emergency: 112 (Police, Ambulance, Gendarmerie / Jandarma)
 map: /maps/cappadocia.pmtiles
 tagline: Volcanic valleys, rock-cut churches & 8-level underground cities
-checked: 2026-11-28
+checked: 2026-11-30
 ---
 
 # Cappadocia
@@ -26,6 +26,10 @@ and a glass of local wine in Ürgüp. Don't rush it, and don't trust a deal that
 - Download your pack before heading into valleys; carry at least 1.5L of water in summer and sturdy grip shoes for volcanic tuff.
 - Hot-air balloons fly at sunrise only when wind is calm; check civil aviation green-flag status the evening before.
 - Keep small TRY cash for village tea stops, dolmuş minibuses, and valley parking.
+- Winter (December to February): days are short and it can freeze. Start valley walks by early afternoon, expect icy or muddy paths, and bring warm layers.
+- Winter balloons are cancelled more often. Keep a spare morning and do not leave the flight for your last day.
+- Short on time? One underground city is enough: Derinkuyu for depth, Kaymaklı if tight stairs bother you.
+- Soğanlı, Sobesos, Ihlara and Selime are far from Göreme: group them into car days, not quick detours.
 
 ## Places
 
@@ -215,6 +219,210 @@ Quiet stone village of carved Greek mansions — tea gardens, home-made gözleme
 **History:** Known as Sinasos until 1924, it was a prosperous Cappadocian Greek trading town; its 19th-century mansions mix Ottoman and Greek stone-carving styles.
 
 **Tip:** Ask for mantı (tiny dumplings with yoghurt) at family-run courtyard restaurants. Weak signal in the side valleys around the village.
+
+### Zelve Open-Air Museum
+id: zelve
+local: Zelve Açık Hava Müzesi
+category: heritage
+signal: weak
+duration: 1.5–2 hours
+coords: 38.6657, 34.8653
+tags: museum, cave village, churches, hiking
+image: /images/places/zelve.jpg
+credit: Bernard Gagnon · CC BY-SA 3.0 · Wikimedia Commons
+
+Three quiet valleys of cave homes, churches and tunnels, 1 km from Paşabağ.
+
+**History:** An important Christian settlement from the 9th century. People lived here until the 1950s, when rockfalls forced the village to move.
+
+**Tip:** Good if Göreme museum feels crowded. Wear shoes with grip.
+
+### Pigeon Valley
+id: pigeon-valley
+local: Güvercinlik Vadisi
+category: valley
+signal: weak
+duration: 1.5 hours
+coords: 38.6304, 34.8131
+tags: hiking, dovecotes, walk, uchisar
+image: /images/places/pigeon-valley.jpg
+credit: Dosseman · CC BY-SA 4.0 · Wikimedia Commons
+
+The valley walk between Uçhisar and Göreme, with dovecotes carved into the rock.
+
+**History:** Named after the pigeon houses carved into the soft rock by locals, who kept the birds.
+
+**Tip:** Walk it downhill from Uçhisar towards Göreme.
+
+### White Valley
+id: white-valley
+local: Akvadi
+category: valley
+signal: weak
+duration: 1–2 hours
+coords: 38.6465, 34.8176
+tags: hiking, fairy-chimneys, quiet
+image: /images/places/white-valley.jpg
+credit: More pics than views… · CC BY 3.0 · Wikimedia Commons
+
+Pale tuff cones and smooth white rock between Uçhisar and Göreme.
+
+**History:** Shaped by water and wind wearing down thick layers of volcanic ash.
+
+**Tip:** Save an offline map first: side paths are easy to confuse.
+
+### Devrent (Imagination) Valley
+id: devrent
+local: Devrent Vadisi
+category: valley
+signal: good
+duration: 20–40 minutes
+coords: 38.6751, 34.8843
+tags: rock shapes, photo, short stop, family
+image: /images/places/devrent.jpg
+credit: Dosseman · CC BY-SA 4.0 · Wikimedia Commons
+
+Odd rock shapes by the road, where people spot animals and figures.
+
+**History:** Erosion of volcanic tuff under harder caps left these shapes.
+
+**Tip:** A short stop, easy to pair with Paşabağ and Zelve.
+
+### Three Beauties
+id: uc-guzeller
+local: Üç Güzeller
+category: viewpoint
+signal: good
+duration: 20 minutes
+coords: 38.6355, 34.8904
+tags: fairy-chimneys, viewpoint, sunset, urgup
+image: /images/places/uc-guzeller.jpg
+credit: Mavis741 · CC BY-SA 4.0 · Wikimedia Commons
+
+Three capped fairy chimneys at a viewpoint just outside Ürgüp.
+
+**History:** Harder rock caps protected the softer columns beneath them from erosion.
+
+**Tip:** Come near sunset, it takes only a few minutes.
+
+### Ortahisar Castle
+id: ortahisar
+local: Ortahisar Kalesi
+category: viewpoint
+signal: good
+duration: 45 minutes
+coords: 38.6204, 34.8645
+tags: castle, village, panorama, old town
+image: /images/places/ortahisar.jpg
+credit: Brocken Inaglory · CC BY-SA 3.0 · Wikimedia Commons
+
+A tall rock castle rising over an old village, quieter than Uçhisar.
+
+**History:** The rock was hollowed into rooms and used for shelter and lookout.
+
+**Tip:** Wander the old lanes around the rock too. Check on site if the climb is open.
+
+### Çavuşin Old Village
+id: cavusin
+local: Çavuşin
+category: heritage
+signal: good
+duration: 1 hour
+coords: 38.6676, 34.8423
+tags: village, cave houses, churches, trailhead
+image: /images/places/cavusin.jpg
+credit: Falk2 · CC BY-SA 4.0 · Wikimedia Commons
+
+An old cave village on a big rock ridge, about 5 km north of Göreme.
+
+**History:** Residents were moved to new houses in the early 1960s for fear the old rock homes would collapse.
+
+**Tip:** A handy start or end point for the Rose and Red Valley walks. Stay off fenced or broken rock.
+
+### Özkonak Underground City
+id: ozkonak
+local: Özkonak Yeraltı Şehri
+category: underground
+signal: dead-zone
+duration: 45 minutes
+coords: 38.8069, 34.8407
+tags: underground, quiet, avanos, history
+image: /images/places/ozkonak.jpg
+credit: Diego Delso · CC BY-SA 4.0 · Wikimedia Commons
+
+A smaller underground city about 14 km from Avanos, usually calmer than the big two.
+
+**History:** Built into the slopes of Mount İdiş, with rolling stone doors, stables and a winery room. Open to visitors since 1972.
+
+**Tip:** Pick it if you want to avoid queues. Passages are low.
+
+### Selime Monastery
+id: selime
+local: Selime Katedrali
+category: heritage
+signal: weak
+duration: 1 hour
+coords: 38.3017, 34.2594
+tags: monastery, cathedral, ihlara, carved
+image: /images/places/selime.jpg
+credit: Tevfik Teker · CC BY 3.0 · Wikimedia Commons
+
+A large rock-cut monastery and cathedral at the far end of the Ihlara Valley.
+
+**History:** A cathedral carved into a high rock face, with rows of columns dividing it into three aisles.
+
+**Tip:** Pair it with Ihlara on the same day. The climb is steep and uneven.
+
+### Soğanlı Valley
+id: soganli
+local: Soğanlı Vadisi
+category: valley
+signal: weak
+duration: 2 hours
+coords: 38.3466, 34.9491
+tags: churches, remote, hiking, day trip
+image: /images/places/soganli.jpg
+credit: Bernard Gagnon · CC BY-SA 3.0 · Wikimedia Commons
+
+A remote valley of rock-cut churches in the southeast of the region.
+
+**History:** Byzantine monks lived here and carved churches and buildings from the tuff.
+
+**Tip:** Far from Göreme: go only with a car and a free half day.
+
+### Sobesos Ancient City
+id: sobesos
+local: Sobesos Antik Kenti
+category: heritage
+signal: weak
+duration: 45 minutes
+coords: 38.4696, 34.9483
+tags: roman, mosaics, ruins, quiet
+image: /images/places/sobesos.jpg
+credit: Robot8A · CC BY-SA 4.0 · Wikimedia Commons
+
+Excavated late Roman ruins with floor mosaics at Şahinefendi village.
+
+**History:** Found by chance; Nevşehir Museum began excavating in 2002.
+
+**Tip:** On the way to Soğanlı, so do both together.
+
+### Narlı Crater Lake
+id: narli-lake
+local: Narlı Göl
+category: viewpoint
+signal: weak
+duration: 45 minutes
+coords: 38.3404, 34.4571
+tags: lake, crater, nature, road trip
+image: /images/places/narli-lake.jpg
+credit: Theugursevinc · CC BY-SA 4.0 · Wikimedia Commons
+
+A green crater lake on the way between Derinkuyu and the Ihlara side.
+
+**History:** A lake filling a volcanic crater.
+
+**Tip:** A quick stop if you drive to Ihlara; not worth a trip on its own.
 
 ## Things to do
 

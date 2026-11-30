@@ -271,10 +271,10 @@ private fun FaceToFace() {
             person(190f, Red)
             bubble(48f, Ink)
             bubble(140f, Red)
-            // the phone, half for each
-            drawRoundRect(Ink, Offset(95 * u, 32 * u), Size(30 * u, 56 * u), CornerRadius(7 * u))
-            drawRect(Red, Offset(98 * u, 37 * u), Size(24 * u, 22 * u))
-            drawRect(Color.White, Offset(98 * u, 61 * u), Size(24 * u, 22 * u))
+            // the phone on its side, half for each
+            drawRoundRect(Ink, Offset(82 * u, 52 * u), Size(56 * u, 30 * u), CornerRadius(7 * u))
+            drawRect(Color.White, Offset(87 * u, 55 * u), Size(22 * u, 24 * u))
+            drawRect(Red, Offset(111 * u, 55 * u), Size(22 * u, 24 * u))
         }
         Text("Put the phone between you", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
         Text("Each of you taps the mic on your own half.", fontSize = 13.sp, color = Muted)
