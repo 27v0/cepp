@@ -122,7 +122,7 @@ fun HomeScreen(vm: CeppViewModel, onOpen: (String) -> Unit, onAsk: (String) -> U
                 SectionTitle("Essentials of the city")
                 Row(Modifier.height(essentials), horizontalArrangement = Arrangement.spacedBy(Gap), verticalAlignment = Alignment.CenterVertically) {
                     TripTile(vm, onOpen, Modifier.weight(1f).fillMaxHeight())
-                    SosButton({ onOpen("SOS") }, Modifier.size(minOf(col, essentials)))
+                    LocalButton({ onOpen("Local") }, Modifier.size(minOf(col, essentials)))
                 }
             }
         }
@@ -310,48 +310,16 @@ private fun TripTile(vm: CeppViewModel, onOpen: (String) -> Unit, modifier: Modi
     }
 }
 
-/** Press and hold, so it can't fire from a stray tap. A ring fills while held. */
+/** The city's essentials: weather, money, tips and help (SOS is at the top there). */
 @Composable
-private fun SosButton(onConfirm: () -> Unit, modifier: Modifier) {
-    val progress = remember { Animatable(0f) }
-    val scope = rememberCoroutineScope()
-    val view = LocalView.current
-    Box(
-        modifier
-            .shadow(8.dp, CircleShape, ambientColor = Red, spotColor = Red)
-            .background(Red, CircleShape)
-            .drawBehind { drawArc(Color.White, -90f, 360f * progress.value, useCenter = true) }
-            .pointerInput(Unit) {
-                detectTapGestures(onPress = {
-                    val hold = scope.launch {
-                        progress.animateTo(1f, tween(900, easing = LinearEasing))
-                        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                        progress.snapTo(0f)
-                        onConfirm()
-                    }
-                    tryAwaitRelease()
-                    if (progress.value < 1f) {
-                        hold.cancel()
-                        Toast.makeText(view.context, "Press and hold for SOS", Toast.LENGTH_SHORT).show()
-                        progress.snapTo(0f)
-                    }
-                })
-            }
-            // TalkBack activation is already deliberate, like Enter on the web
-            .semantics(mergeDescendants = true) {
-                role = Role.Button
-                contentDescription = "Emergency SOS card (press and hold)"
-                onClick { onConfirm(); true }
-            }
-            .padding(3.dp),
+private fun LocalButton(onClick: () -> Unit, modifier: Modifier) {
+    Column(
+        modifier.shadow(8.dp, CircleShape).background(Ink, CircleShape).clip(CircleShape)
+            .clickable(onClickLabel = "Local tools and emergency help", role = Role.Button, onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
-        Column(
-            Modifier.fillMaxSize().background(Red, CircleShape),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Text("SOS", fontFamily = Doto, fontWeight = FontWeight.Black, fontSize = 16.sp, color = Color.White)
-            Label("Hold", 6.sp, Color.White.copy(alpha = 0.75f), Modifier.padding(top = 4.dp))
-        }
+        Icon(painterResource(R.drawable.ic_compass), "Local", Modifier.size(22.dp), tint = Color.White)
+        Label("Local", 7.sp, Color.White, Modifier.padding(top = 4.dp))
     }
 }

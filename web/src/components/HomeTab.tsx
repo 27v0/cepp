@@ -1,20 +1,18 @@
 import { CeppLogo } from './CeppLogo';
 import { useMemo, useRef, useState } from 'react';
-import { ArrowUp, Languages, Play } from 'lucide-react';
+import { ArrowUp, Languages, Play, Compass } from 'lucide-react';
 import type { FieldPack, Landmark } from '../types/cepp';
 import type { TabId } from './StatusHeader';
 import { routesForPack } from '../data/routes';
 import { bearingDeg, compassShort, formatDistance, haversineKm, orderStops, packCenter, useUserLocation } from '../utils/geo';
 import { useTrip } from '../services/trip';
 import { useFriendSuggestion } from '../services/suggest';
-import { HoldButton } from './HoldButton';
 
 interface HomeTabProps {
   pack: FieldPack;
   effectiveOnline: boolean;
   onDeviceReady: boolean;
   onOpenTab: (tab: TabId) => void;
-  onOpenSos: () => void;
   onOpenTrip: () => void;
   onYes: (prompt: string) => void;
   simulateOffline: boolean;
@@ -56,7 +54,6 @@ export function HomeTab({
   effectiveOnline,
   onDeviceReady,
   onOpenTab,
-  onOpenSos,
   onOpenTrip,
   onYes,
   simulateOffline,
@@ -244,18 +241,17 @@ export function HomeTab({
         </span>
       </button>
 
-      {/* SOS — press and hold, so it can't fire from a stray tap */}
+      {/* the city's essentials: weather, money, tips and help (SOS is at the top there) */}
       <div className="relative flex items-center justify-center">
-        <HoldButton
-          label="Emergency SOS card"
-          onConfirm={onOpenSos}
-          className="flex aspect-square w-full max-h-full items-center justify-center rounded-full border-[3px] border-transparent bg-[var(--red)] text-white shadow-[0_8px_20px_rgba(215,25,33,0.35)]"
+        <button
+          type="button"
+          onClick={() => onOpenTab('tools')}
+          aria-label="Local tools and emergency help"
+          className="flex aspect-square w-full max-h-full flex-col items-center justify-center rounded-full bg-[var(--ink)] text-white shadow-[0_8px_20px_rgba(17,17,17,0.28)]"
         >
-          <span className="flex h-full w-full flex-col items-center justify-center rounded-full bg-[var(--red)]">
-            <span className="font-dot text-[16px] leading-none">SOS</span>
-            <span className="font-label mt-1 text-[6px] text-white/75">Hold</span>
-          </span>
-        </HoldButton>
+          <Compass className="h-5 w-5" />
+          <span className="font-label mt-1 text-[7px]">Local</span>
+        </button>
       </div>
       {pull && firstReel && (
         <div

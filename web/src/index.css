@@ -298,20 +298,26 @@ html:has(.landing) { scroll-behavior: smooth; }
 
 /* Film: scenes driven by --p, see components/Film.tsx */
 .film .cue { opacity: min(clamp(0, (var(--p, 0) - var(--a)) * 14 + 0.5, 1), clamp(0, (var(--b) - var(--p, 0)) * 14 + 0.5, 1)); translate: 0 calc((1 - clamp(0, (var(--p, 0) - var(--a)) * 14 + 0.5, 1)) * 16px); }
+.film .callout { opacity: min(clamp(0, (var(--p, 0) - var(--a)) * 40 + 0.5, 1), clamp(0, (var(--b) - var(--p, 0)) * 40 + 0.5, 1)); }
 .film .film-bar { opacity: clamp(0.15, (var(--a) - var(--p, 0)) * 40, 1); }
 .film-stage {
   position: absolute; left: 50%; top: 50%;
   width: max(100vw, calc(100svh * 2752 / 1536)); aspect-ratio: 2752 / 1536;
   translate: -50% calc(-50% - var(--p, 0) * 7svh);
-  scale: calc(1 + var(--p, 0) * 0.4); transform-origin: 50% 55%;
+  scale: calc(1.17 + var(--p, 0) * 0.08); transform-origin: 50% 55%;
 }
 /* a living hand: it sways as the story scrolls */
 .film-hand { transform: rotate(calc(sin(var(--p, 0) * 22) * 1.4deg)) translate(calc(sin(var(--p, 0) * 17) * 0.8%), calc(sin(var(--p, 0) * 31) * 0.9%)) scale(1.02); transform-origin: 70% 100%; }
 .film-screen { container-type: inline-size; border-radius: 12.6% / 6.25%; }
 .film .film-screen .cue { translate: none; } /* nothing on the display may slide off the glass */
 @media (prefers-reduced-motion: reduce) {
-  .film-stage { scale: 1; translate: -50% -50%; }
+  .film-stage { scale: 1.17; translate: -50% -50%; }
 }
 
 /* a soft light behind the hero text only, so the painting keeps its colour */
-.hero-light { background: radial-gradient(ellipse max(44%, 330px) 42% at 50% 30%, rgba(237, 236, 231, 0.94) 35%, rgba(237, 236, 231, 0) 100%); }
+.hero-light { background: radial-gradient(ellipse max(44%, 330px) 42% at 50% 30%, rgba(237, 236, 231, 0.72) 35%, rgba(237, 236, 231, 0) 100%); }
+/* the app's logo background */
+.cepp-pattern { background: var(--paper) url(/images/pattern.svg) repeat; }
+@keyframes scrollCue { 0%, 100% { translate: 0 0; } 50% { translate: 0 8px; } }
+.scroll-cue { animation: scrollCue 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .scroll-cue { animation: none; } }

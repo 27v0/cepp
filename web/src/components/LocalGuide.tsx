@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { TopicArt } from './TopicArt';
 import {
   AlertTriangle,
   Bike,
@@ -181,7 +180,7 @@ export function LocalGuide({ pack, effectiveOnline }: { pack: FieldPack; effecti
                 on ? 'ring-2 ring-[var(--ink)] ring-offset-2 ring-offset-[var(--paper)]' : 'opacity-90 hover:opacity-100'
               } ${i === sections.length - 1 && sections.length % 2 === 1 ? 'col-span-2' : ''}`}
             >
-              <TopicArt variant={look.art} className="absolute inset-0 h-full w-full" />
+              <img src={`/images/topics/${look.art}.jpg`} alt="" className="absolute inset-0 h-full w-full object-cover" />
               <div className={`absolute inset-0 bg-gradient-to-t ${on ? 'from-black/65' : 'from-black/50'} via-transparent to-transparent`} />
               <div className="relative flex h-full flex-col justify-between p-3.5">
                 <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-[var(--ink)]">

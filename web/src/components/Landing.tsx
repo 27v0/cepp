@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { CeppLogo } from './CeppLogo';
 import { Film } from './Film';
 import { CAPPADOCIA_PACK } from '../data/cappadociaPack';
@@ -26,7 +27,7 @@ const gloss = 'absolute left-1/2 -translate-x-1/2 whitespace-nowrap text-[11px] 
 const STEPS = [
   {
     img: 'home',
-    alt: 'Cepp home screen with the nearest place, a suggestion for this afternoon, popular routes and the SOS button',
+    alt: 'Cepp home screen with the nearest place, a suggestion for this afternoon, popular routes and the local tools button',
     title: 'It speaks first',
     body: 'Open it and there is already an idea for this hour, near where you stand. Behind it is a city file checked by hand: places, routes and phrases.',
   },
@@ -58,7 +59,7 @@ const STEPS = [
     img: 'sos',
     alt: 'Cepp emergency card with the 112 call button, nearest hospital and GPS coordinates',
     title: 'Help, in words they understand',
-    body: 'Hold SOS for the 112 call button, the nearest hospital, your GPS position and a Turkish sentence about where you are, to read out loud.',
+    body: 'Open SOS for the 112 call button, the nearest hospital, your GPS position and a Turkish sentence about where you are, to read out loud.',
   },
 ];
 
@@ -348,8 +349,11 @@ export function Landing() {
               </div>
             </div>
           </div>
+          <a href="#meaning" aria-label="Scroll down" className="absolute bottom-6 left-1/2 flex h-12 w-12 -translate-x-1/2 items-center justify-center rounded-full bg-white/80 shadow-[0_8px_24px_rgba(17,17,17,0.18)]">
+            <ChevronDown className="scroll-cue h-6 w-6" />
+          </a>
         </div>
-        <section aria-label="What Cepp means" className="relative z-10 flex min-h-svh items-center rounded-t-[36px] bg-[var(--paper)] px-5 py-20 shadow-[0_-20px_50px_rgba(40,25,10,0.2)] sm:px-8">
+        <section id="meaning" aria-label="What Cepp means" className="relative z-10 flex min-h-svh items-center rounded-t-[36px] cepp-pattern px-5 py-20 shadow-[0_-20px_50px_rgba(40,25,10,0.2)] sm:px-8">
           <div className="mx-auto w-full max-w-4xl">
             <DictionaryCard />
           </div>

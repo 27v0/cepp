@@ -218,7 +218,6 @@ export default function App() {
             effectiveOnline={effectiveOnline}
             onDeviceReady={capabilities.onDeviceStatus === 'available'}
             onOpenTab={setActiveTab}
-            onOpenSos={() => setSosOpen(true)}
             onOpenTrip={() => setTripOpen(true)}
             onYes={(idea) => {
               setActiveTab('guide');

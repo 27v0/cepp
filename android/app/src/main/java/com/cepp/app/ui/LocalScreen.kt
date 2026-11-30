@@ -7,7 +7,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -97,24 +97,29 @@ fun LocalScreen(vm: CeppViewModel, onSos: () -> Unit) {
         }
 
         Label("Good to know", 10.sp, modifier = Modifier.padding(top = 28.dp, bottom = 10.dp))
-        Column(Modifier.fillMaxWidth().panel()) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             city.local.forEachIndexed { i, section ->
-                if (i > 0) HorizontalDivider(color = Rule)
                 val look = topicLooks.indexOfFirst { it.first in section.title.lowercase() }.coerceAtLeast(0)
                 val expanded = i == open
-                Row(
-                    Modifier.fillMaxWidth().clickable(onClickLabel = if (expanded) "Collapse" else "Expand") { open = if (expanded) -1 else i }.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                // each topic is a slice of the painting from the home screen
+                Box(
+                    Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(PanelRadius))
+                        .clickable(onClickLabel = if (expanded) "Collapse" else "Expand", role = Role.Button) { open = if (expanded) -1 else i },
                 ) {
-                    TopicArt(look, Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)))
-                    Column(Modifier.weight(1f)) {
-                        Text(section.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        Text(section.items.joinToString(" · ") { it.name }, fontSize = 12.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    AssetImage("images/topics/$look.jpg", Modifier.fillMaxSize())
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.25f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.72f))))
+                    Box(Modifier.padding(12.dp).size(36.dp).background(Color.White.copy(alpha = 0.92f), CircleShape), Alignment.Center) {
+                        Icon(painterResource(topicLooks[look].second), null, Modifier.size(18.dp), tint = Ink)
                     }
-                    Icon(painterResource(R.drawable.ic_chevron_down), null, Modifier.size(18.dp).rotate(if (expanded) 180f else 0f), tint = Ink)
+                    Row(Modifier.align(Alignment.BottomStart).padding(14.dp), verticalAlignment = Alignment.Bottom) {
+                        Column(Modifier.weight(1f)) {
+                            Text(section.title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                            Text(section.items.joinToString(" · ") { it.name }, fontSize = 12.sp, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Icon(painterResource(R.drawable.ic_chevron_down), null, Modifier.padding(start = 10.dp).size(18.dp).rotate(if (expanded) 180f else 0f), tint = Color.White)
+                    }
                 }
-                if (expanded) {
+                if (expanded) Column(Modifier.fillMaxWidth().panel().padding(top = 4.dp)) {
                     section.items.forEach { item ->
                         Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                             val icon = itemIcons.firstOrNull { it.first.containsMatchIn(item.name) }?.second ?: R.drawable.ic_map_pinned

@@ -197,6 +197,14 @@ function WeatherTool({ pack, online }: { pack: FieldPack; online: boolean }) {
 export function ToolsTab({ pack, effectiveOnline, onOpenSos }: ToolsTabProps) {
   return (
     <div className="space-y-12">
+      {/* emergency first: this page is the only way in from the home screen */}
+      <button
+        type="button"
+        onClick={onOpenSos}
+        className="-mb-6 flex h-14 w-full items-center justify-center gap-2 rounded-[20px] bg-[var(--red)] text-sm font-semibold text-white"
+      >
+        <ShieldAlert className="h-[18px] w-[18px]" /> SOS · emergency card
+      </button>
       <LocalGuide pack={pack} effectiveOnline={effectiveOnline} />
 
       <section>
