@@ -1,99 +1,143 @@
 import SwiftUI
 
-/// Typed (or keyboard-dictated) translation both ways, read aloud, plus the offline phrasebook.
+private typealias Heard = (text: String, origin: Origin, replies: [Reply])
+
+/// Face to face: the phone lies between two people, each reads and types on their own half.
 struct TalkView: View {
     @Environment(Model.self) private var model
-    @State private var typed = ""
-    @State private var toLocal = true
-    @State private var result: (text: String, origin: Origin, replies: [Reply])?
-    /// The suggested answer the traveler picked, in the local language
-    @State private var said: String?
-    @State private var busy = false
-
-    private var voiceCode: String { toLocal ? "tr-TR" : "en-US" }
+    @State private var typedByMe = ""
+    @State private var typedByThem = ""
+    @State private var forLocal: Heard?
+    @State private var forTraveler: Heard?
+    /// Which half is waiting: true while translating into the local language
+    @State private var translating: Bool?
+    @State private var flipped = true
 
     var body: some View {
         let city = model.city
-        ScrollView {
-            VStack(spacing: 10) {
-                Picker("Direction", selection: $toLocal) {
-                    Text("English → \(city.language)").tag(true)
-                    Text("\(city.language) → English").tag(false)
-                }.pickerStyle(.segmented)
-
-                HStack {
-                    TextField("Type in \(toLocal ? "English" : city.language)", text: $typed).padding(12).background(Color.card, in: Capsule()).onSubmit(translate)
-                    Button("Translate", action: translate).disabled(busy)
-                }
-
-                if busy { ProgressView().padding() }
-                if let result {
-                    Button { model.speak(result.text, voiceCode) } label: {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(result.text).font(.system(size: 28, weight: .semibold)).multilineTextAlignment(.leading)
-                            label("\(result.origin.rawValue) · tap to hear")
-                        }.panel()
-                    }.buttonStyle(.plain)
-
-                    ForEach(result.replies, id: \.self) { reply in
-                        Button {
-                            said = reply.local
-                            model.speak(reply.local, "tr-TR")
-                        } label: {
-                            Text(reply.en).font(.subheadline).multilineTextAlignment(.leading).foregroundStyle(.white)
-                                .padding(.horizontal, 14).padding(.vertical, 10).background(Color.ink, in: Capsule())
+        GeometryReader { geo in
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing: 0) {
+                        VStack(spacing: 0) {
+                            half(city.language, heard: forLocal, loading: translating == true, typed: $typedByThem, toLocal: false) {
+                                Text(city.language == "Turkish" ? "Merhaba! Konuşmak için aşağıya yazın." : "Type below to talk.")
+                                    .font(inter(22, 600)).foregroundStyle(Color.muted)
+                            }
+                            .background(Color.card)
+                            .rotationEffect(.degrees(flipped ? 180 : 0))
+                            HStack {
+                                Button("PHRASEBOOK ↓") { withAnimation { proxy.scrollTo("phrases", anchor: .top) } }
+                                Spacer()
+                                Button {
+                                    flipped.toggle()
+                                } label: {
+                                    Label(flipped ? "TOP FACES THEM" : "TOP FACES YOU", systemImage: "arrow.triangle.2.circlepath")
+                                        .padding(.horizontal, 12).frame(height: 32).overlay(Capsule().stroke(.white.opacity(0.3)))
+                                }
+                            }
+                            .font(mono(10)).foregroundStyle(.white).padding(.horizontal, 16).padding(.vertical, 8).background(Color.ink)
+                            half("English", heard: forTraveler, loading: translating == false, typed: $typedByMe, toLocal: true) { faceToFace }
                         }
-                        .buttonStyle(.plain)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityHint("Says this in \(city.language)")
+                        .frame(height: geo.size.height)
+
+                        phrasebook.id("phrases")
                     }
                 }
-
-                if let said {
-                    Button { model.speak(said, "tr-TR") } label: {
-                        VStack(alignment: .leading, spacing: 8) {
-                            label("Show them · tap to hear")
-                            Text(said).font(.system(size: 28, weight: .semibold)).multilineTextAlignment(.leading)
-                        }.panel()
-                    }.buttonStyle(.plain)
-                }
-
-                label("Phrasebook · works with zero signal").frame(maxWidth: .infinity, alignment: .leading).padding(.top, 20)
-                ForEach(city.phrases, id: \.local) { phrase in
-                    Button { model.speak(phrase.local, "tr-TR") } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            label(phrase.category, .sos)
-                            Text(phrase.english).font(.footnote).foregroundStyle(Color.muted)
-                            Text(phrase.local).font(.title3.weight(.semibold))
-                            label(phrase.phonetic)
-                        }.multilineTextAlignment(.leading).panel()
-                    }.buttonStyle(.plain)
-                }
-            }.padding(16)
+                .scrollDismissesKeyboard(.interactively)
+            }
         }
-        .scrollDismissesKeyboard(.interactively)
-        .background(Color.paper)
-        .onChange(of: toLocal) {
-            result = nil
-            said = nil
-        }
+        .background(LogoPattern().ignoresSafeArea())
         .onAppear {
-            if demo == "talk" { typed = "Where is the bus station?"; translate() }
+            if demo == "talk" { typedByMe = "Where is the bus station?"; submit(typedByMe, toLocal: true) }
         }
     }
 
-    private func translate() {
-        let phrase = typed.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !phrase.isEmpty, !busy else { return }
-        busy = true
-        said = nil
-        let direction = toLocal
+    private var faceToFace: some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 18) {
+                Image(systemName: "person.fill").font(.system(size: 56)).foregroundStyle(Color.ink)
+                Image(systemName: "iphone").font(.system(size: 44)).foregroundStyle(Color.ink)
+                Image(systemName: "person.fill").font(.system(size: 56)).foregroundStyle(Color.sos)
+            }.accessibilityHidden(true)
+            Text("Put the phone between you").font(inter(18, 600))
+            Text("Each of you types or dictates on your own half.").font(inter(13)).foregroundStyle(Color.muted)
+        }.multilineTextAlignment(.center).frame(maxWidth: .infinity)
+    }
+
+    private func half(_ language: String, heard: Heard?, loading: Bool, typed: Binding<String>, toLocal: Bool, @ViewBuilder idle: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(language.uppercased()).font(mono(10)).foregroundStyle(Color.muted)
+            GeometryReader { box in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 6) {
+                        if loading {
+                            Text("Translating…").font(inter(14)).foregroundStyle(Color.muted)
+                        } else if let heard {
+                            // the top half shows the local language, the bottom one English
+                            Button { model.speak(heard.text, toLocal ? "en-US" : "tr-TR") } label: {
+                                Text(heard.text).font(inter(heard.replies.isEmpty ? 28 : 20, 600)).multilineTextAlignment(.leading)
+                            }.accessibilityHint("Reads aloud")
+                            ForEach(heard.replies, id: \.self) { reply in
+                                Button {
+                                    forLocal = (reply.local, heard.origin, [])
+                                    model.speak(reply.local, "tr-TR")
+                                } label: {
+                                    Text(reply.en).font(inter(13)).multilineTextAlignment(.leading).foregroundStyle(.white)
+                                        .padding(.horizontal, 14).padding(.vertical, 8).background(Color.ink, in: RoundedRectangle(cornerRadius: 18))
+                                }
+                            }
+                            Text(heard.origin.rawValue.uppercased()).font(mono(8)).foregroundStyle(Color.muted)
+                        } else {
+                            idle()
+                        }
+                    }
+                    .frame(maxWidth: .infinity, minHeight: box.size.height, alignment: .leading)
+                }
+            }
+            HStack(spacing: 8) {
+                TextField("or type in \(language)", text: typed).font(inter(14)).padding(.horizontal, 16).frame(height: 48)
+                    .background(Color.paper, in: Capsule()).submitLabel(.send).onSubmit { submit(typed.wrappedValue, toLocal: toLocal) }
+                Button { submit(typed.wrappedValue, toLocal: toLocal) } label: {
+                    Image(systemName: "paperplane").frame(width: 48, height: 48).overlay(Circle().stroke(Color.ink))
+                }.accessibilityLabel("Translate")
+            }
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 20).padding(.vertical, 12)
+        .frame(maxHeight: .infinity)
+    }
+
+    private var phrasebook: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("WORKS WITH ZERO SIGNAL").font(mono(10)).foregroundStyle(Color.muted)
+            Text("Phrasebook").font(inter(28, 600))
+            ForEach(model.city.phrases, id: \.local) { phrase in
+                Button { model.speak(phrase.local, "tr-TR") } label: {
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(phrase.category.uppercased()).font(mono(8)).foregroundStyle(Color.sos)
+                            Text(phrase.english).font(inter(13)).foregroundStyle(Color.muted)
+                            Text(phrase.local).font(inter(20, 600))
+                            Text(phrase.phonetic).font(mono(11)).foregroundStyle(Color.muted)
+                        }.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                        Image(systemName: "speaker.wave.2").frame(width: 40, height: 40).background(Color.paper, in: Circle())
+                    }.panel()
+                }.buttonStyle(.plain)
+            }
+        }.padding(16).padding(.top, 24)
+    }
+
+    private func submit(_ text: String, toLocal: Bool) {
+        let phrase = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !phrase.isEmpty, translating == nil else { return }
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        translating = toLocal
         Task { @MainActor in
-            let answer = await model.city.translate(phrase, toLocal: direction)
-            busy = false
-            if direction != toLocal { return }
-            result = answer
-            model.speak(answer.text, voiceCode)
+            let answer = await model.city.translate(phrase, toLocal: toLocal)
+            translating = nil
+            if toLocal { forLocal = answer } else { forTraveler = answer }
+            model.speak(answer.text, toLocal ? "tr-TR" : "en-US")
         }
     }
 }

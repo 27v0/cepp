@@ -32,7 +32,7 @@ jobs:
           xcrun simctl location "$id" set 38.6431,34.8289
           export SIMCTL_CHILD_FIRAAppCheckDebugToken="$TOKEN"
           mkdir shots
-          for screen in home chat talk sos; do
+          for screen in home chat talk sos map local; do
             xcrun simctl launch --terminate-running-process --stderr="$PWD/$screen.log" "$id" com.cepp.app -demo $screen -FIRDebugEnabled
             sleep 25
             xcrun simctl io "$id" screenshot shots/$screen.png

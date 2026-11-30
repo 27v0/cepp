@@ -24,16 +24,16 @@ func inter(_ size: CGFloat, _ weight: CGFloat = 400) -> Font { variable("Inter T
 func dots(_ size: CGFloat) -> Font { variable("Doto", size, 900) }
 func mono(_ size: CGFloat, bold: Bool = false) -> Font { .custom(bold ? "SpaceMono-Bold" : "SpaceMono-Regular", size: size) }
 
-private func bundled(_ name: String) -> Image {
+func bundled(_ name: String) -> Image {
     Image(uiImage: Bundle.main.path(forResource: name, ofType: "jpg").flatMap(UIImage.init(contentsOfFile:)) ?? UIImage())
 }
 
-private func logo(_ height: CGFloat) -> some View {
+func logo(_ height: CGFloat) -> some View {
     Image("cepp").resizable().scaledToFit().frame(height: height).accessibilityHidden(true)
 }
 
 /// A photo cropped to fill whatever frame it is given, without stretching the layout
-private func fill(_ image: Image) -> some View {
+func fill(_ image: Image) -> some View {
     Color.ink.overlay { image.resizable().scaledToFill() }.clipped().accessibilityHidden(true)
 }
 
@@ -45,9 +45,11 @@ struct RootView: View {
     var body: some View {
         @Bindable var model = model
         TabView(selection: $model.screen) {
-            tab(HomeView { sos = true }, .home)
+            tab(HomeView(), .home)
+            tab(MapView(), .map)
             tab(ChatView(), .friend)
             tab(TalkView(), .talk)
+            tab(LocalView { sos = true }, .local)
         }
         .font(inter(17))
         .fullScreenCover(isPresented: $sos) { SosView().font(inter(17)) }
@@ -57,6 +59,8 @@ struct RootView: View {
             model.startLocation()
             if demo == "chat" { model.send("When should I visit Love Valley?") }
             if demo == "talk" { model.screen = .talk }
+            if demo == "map" { model.screen = .map }
+            if demo == "local" { model.screen = .local }
             if demo == "sos" { sos = true }
         }
     }
@@ -71,8 +75,10 @@ struct RootView: View {
     private var dock: some View {
         HStack(spacing: 4) {
             item(.home, "Home") { Image(systemName: "house") }
+            item(.map, "Map") { Image(systemName: "map") }
             item(.friend, "Cepp") { logo(18) }
             item(.talk, "Talk") { Image(systemName: "character.bubble") }
+            item(.local, "Local") { Image(systemName: "safari") }
         }
         .padding(6)
         .background(Color.ink, in: Capsule())
@@ -98,7 +104,7 @@ struct RootView: View {
 }
 
 /// Our mark, faint, in rows that step sideways
-private struct LogoPattern: View {
+struct LogoPattern: View {
     var body: some View {
         Canvas { context, size in
             var mark = context.resolve(Image("cepp"))
@@ -125,10 +131,8 @@ private func title(_ text: String) -> some View {
 
 struct HomeView: View {
     @Environment(Model.self) private var model
-    @Environment(\.openURL) private var openURL
     @AppStorage("done") private var done = ""
     @State private var list = false
-    let onSos: () -> Void
 
     var body: some View {
         GeometryReader { geo in
@@ -167,7 +171,7 @@ struct HomeView: View {
             title("Essentials of the city")
             HStack(spacing: 10) {
                 trip
-                Button(action: onSos) {
+                Button { model.screen = .local } label: {
                     VStack(spacing: 3) {
                         Image(systemName: "exclamationmark.shield").font(.system(size: 22))
                         Text("HELP").font(mono(8))
@@ -178,7 +182,7 @@ struct HomeView: View {
                 .accessibilityLabel("Emergency help")
             }
         }
-        .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 8)
+        .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 16)
     }
 
     private var nearest: some View {
@@ -186,8 +190,8 @@ struct HomeView: View {
         let origin = model.here ?? model.city.center
         let place = model.city.places.min { distanceKm(origin, $0.coords) < distanceKm(origin, $1.coords) }
         return Button {
-            guard let place, let url = URL(string: "https://maps.apple.com/?daddr=\(place.coords.lat),\(place.coords.lng)") else { return }
-            openURL(url)
+            model.route = place.map { [$0] } ?? []
+            model.screen = .map
         } label: {
             fill(photo(place?.image))
                 .overlay(LinearGradient(colors: [.black.opacity(0.3), .clear, .black.opacity(0.9)], startPoint: .top, endPoint: .bottom))
@@ -201,7 +205,7 @@ struct HomeView: View {
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 22))
         }
-        .accessibilityHint("Opens directions in Maps")
+        .accessibilityHint("Shows it on the map")
     }
 
     private var friend: some View {
@@ -242,7 +246,8 @@ struct HomeView: View {
             HStack(spacing: 28) {
                 ForEach(model.city.routes) { route in
                     Button {
-                        model.send("Walk me through the \(route.title) route: \(route.stops.map(\.name).joined(separator: ", ")).")
+                        model.route = route.stops
+                        model.screen = .map
                     } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(route.title).font(inter(13, 600))
@@ -256,7 +261,7 @@ struct HomeView: View {
                             Text("\(route.stops.count) STOPS").font(mono(7)).foregroundStyle(Color.muted)
                         }
                     }
-                    .accessibilityHint("Ask Cepp about this route")
+                    .accessibilityHint("Shows this route on the map")
                 }
             }.padding(.horizontal, 16).padding(.vertical, 10)
         }
@@ -298,6 +303,8 @@ struct HomeView: View {
             }
             .accessibilityAddTraits(checked.contains(item.key) ? .isSelected : [])
         }
+        .scrollContentBackground(.hidden)
+        .presentationBackground(Color.paper)
         .presentationDetents([.medium, .large])
     }
 }

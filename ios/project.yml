@@ -27,6 +27,8 @@ targets:
       - path: ../android/app/src/main/res/font/space_mono_bold.ttf
         buildPhase: resources
       - path: ../android/app/src/main/res/drawable-nodpi/cepp_logo_sky.jpg
+      - path: ../android/app/src/main/assets/images/topics
+        type: folder
       - path: ../web/public/images/places
         type: folder
     dependencies:

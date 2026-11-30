@@ -9,7 +9,7 @@ struct Message: Identifiable {
     var origin: Origin?
 }
 
-enum Screen: Hashable { case home, friend, talk }
+enum Screen: Hashable { case home, map, friend, talk, local }
 
 @Observable
 final class Model: NSObject, CLLocationManagerDelegate {
@@ -18,6 +18,8 @@ final class Model: NSObject, CLLocationManagerDelegate {
     // shortcut: chat lives as long as the process; persist it when it has to survive a relaunch
     var messages: [Message] = []
     var thinking = false
+    /// Stops the map is limited to; empty means every place
+    var route: [Place] = []
     var here: LatLng?
     var accuracy = 0.0
 
