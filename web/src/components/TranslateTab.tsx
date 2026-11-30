@@ -266,7 +266,7 @@ export function TranslateTab({ pack, simulateOffline, phrasebookOnly = false }: 
             >
               <X className="h-5 w-5" />
             </button>
-            <div className="font-editorial text-4xl leading-snug text-[#222222] sm:text-5xl">
+            <div className="font-medium tracking-tight text-4xl leading-snug text-[#222222] sm:text-5xl">
               {fullscreenCard.primary}
             </div>
             {fullscreenCard.phonetic && (

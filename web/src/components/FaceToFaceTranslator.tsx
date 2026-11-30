@@ -140,7 +140,7 @@ export function FaceToFaceTranslator({ pack, simulateOffline }: FaceToFaceTransl
               {output.phonetic && <div className="font-mono mt-1 text-xs text-[var(--muted)]">[{output.phonetic}]</div>}
             </div>
           ) : (
-            <p className="font-editorial text-[26px] leading-tight text-[var(--muted)]">
+            <p className="font-medium tracking-tight text-[26px] leading-tight text-[var(--muted)]">
               {isLocal && pack.localLanguage === 'Turkish' ? 'Merhaba! Konuşmak için mikrofona dokunun.' : 'Tap the mic and say something.'}
             </p>
           )}

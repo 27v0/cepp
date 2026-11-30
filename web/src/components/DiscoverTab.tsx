@@ -120,7 +120,7 @@ export function DiscoverTab({ pack, onClose, onShowOnMap, onAsk, onFinish }: Dis
         })}
         <section ref={endRef} className="relative flex h-[100dvh] snap-start snap-always flex-col items-center justify-center gap-5 bg-[var(--paper)] px-8 text-center text-[var(--ink)]">
           <CeppLogo className="h-16 w-16" />
-          <p className="font-editorial text-[34px] leading-[1.05]">
+          <p className="font-medium tracking-tight text-[34px] leading-[1.05]">
             That's {places.length} places.
             <span className="italic text-[var(--muted)]"> Tell me what you liked.</span>
           </p>

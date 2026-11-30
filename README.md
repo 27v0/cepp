@@ -1,6 +1,6 @@
 # Cepp: a friend who knows the city, in your pocket
 
-> **cepp** /tʃep/: Turkish *cep* ("pocket") + *app*.
+> **cepp** /dʒɛp/, say "jep": Turkish *cep* ("pocket") + *app*.
 
 A travel companion for Cappadocia, where valleys and underground cities cut the signal right when you need help. Built for **#BuildHybridAI** with **Firebase AI Logic hybrid inference**: on-device AI where privacy or signal matters, cloud Gemini for the heavier work, and a hand-checked city file when there is no model at all.
 
@@ -98,4 +98,4 @@ Code: Apache License 2.0, see [LICENSE](LICENSE). Third-party content keeps its 
 - **City descriptions:** partly adapted from Wikipedia, CC BY-SA 4.0.
 - **Map data, roads, taxi stands and help points:** © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL. Road routes computed with OSRM.
 - **Map tiles and style:** [Protomaps](https://protomaps.com).
-- **Fonts:** Doto, Inter Tight, Space Mono, Instrument Serif, SIL Open Font License ([texts](android/licenses-fonts)).
+- **Fonts:** Doto, Inter Tight, Space Mono, SIL Open Font License ([texts](android/licenses-fonts)).

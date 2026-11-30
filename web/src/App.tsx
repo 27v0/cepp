@@ -143,7 +143,8 @@ export default function App() {
     setActiveTab('guide');
   };
 
-  const handleSendMessage = async (question: string, forceCloud: boolean, extraContext?: string) => {
+  // opener: something Cepp said on the home screen that this question answers
+  const handleSendMessage = async (question: string, forceCloud: boolean, extraContext?: string, opener?: string) => {
     const userMsg: GuideMessage = {
       id: `u-${Date.now()}`,
       packId: activePack.id,
@@ -151,8 +152,12 @@ export default function App() {
       text: question,
       timestamp: Date.now(),
     };
-    const nextHistory = [...messages, userMsg];
+    const openerMsg: GuideMessage | undefined = opener
+      ? { id: `a-${Date.now()}-o`, packId: activePack.id, role: 'assistant', text: opener, timestamp: Date.now() - 1 }
+      : undefined;
+    const nextHistory = [...messages, ...(openerMsg ? [openerMsg] : []), userMsg];
     setMessages(nextHistory);
+    if (openerMsg) await saveMessage(openerMsg);
     await saveMessage(userMsg);
 
     setIsGuideLoading(true);
@@ -215,9 +220,9 @@ export default function App() {
             onOpenTab={setActiveTab}
             onOpenSos={() => setSosOpen(true)}
             onOpenTrip={() => setTripOpen(true)}
-            onAsk={(prompt) => {
-              setPendingPrompt(prompt);
+            onYes={(idea) => {
               setActiveTab('guide');
+              if (!isGuideLoading) void handleSendMessage('Yes!', false, `The traveler said yes to your last suggestion: "${idea}" Tell them only how to do exactly that and what to know, in a few short lines.`, idea);
             }}
             simulateOffline={simulateOffline}
             onToggleSimulateOffline={() => setSimulateOffline((v) => !v)}

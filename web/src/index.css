@@ -50,10 +50,6 @@
   letter-spacing: 0.08em;
 }
 
-.font-editorial {
-  font-family: 'Instrument Serif', Georgia, serif;
-}
-
 .font-mono {
   font-family: 'Space Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
@@ -254,3 +250,68 @@
 }
 .reel-pan { animation: reelPan 18s ease-in-out infinite; will-change: transform; }
 @media (prefers-reduced-motion: reduce) { .reel-pan { animation: none; } }
+
+/* Landing page */
+html:has(.landing) { scroll-behavior: smooth; }
+@keyframes landingRise { from { opacity: 0; transform: translateY(28px); } }
+@keyframes landingSettle { from { transform: scale(1.12); } }
+.landing-rise { animation: landingRise 0.9s 0.15s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+.landing-hero { animation: landingSettle 2.4s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+@media (prefers-reduced-motion: reduce) {
+  html:has(.landing) { scroll-behavior: auto; }
+  .landing-rise, .landing-hero { animation: none; }
+}
+/* the phone: screen face in front, 34 slabs of body behind it */
+.device { position: relative; transform-style: preserve-3d; }
+.device-face { position: relative; height: 100%; overflow: hidden; border: 9px solid var(--ink); border-radius: 44px; background: var(--ink); }
+.device-side { position: absolute; inset: 0; border-radius: 44px; background: #2c2c2b; }
+.device-side:nth-child(-n+3) { background: #8b8a83; } /* chamfer catching the light */
+.device-side:nth-child(n+4):nth-child(-n+5) { background: #55544f; }
+.device-side:nth-child(n+30) { background: #55544f; }
+.device-side:last-of-type { background: #161616; box-shadow: 0 30px 70px rgba(17, 17, 17, 0.28); }
+.local-3d {
+  display: inline-block;
+  transform: perspective(500px) rotateY(calc(var(--mx, 0.12) * 36deg)) rotateX(calc(var(--my, 0.1) * -28deg));
+  text-shadow:
+    calc(var(--mx, 0.12) * -4px) calc(var(--my, 0.1) * -4px + 1px) 0 var(--red-deep),
+    calc(var(--mx, 0.12) * -8px) calc(var(--my, 0.1) * -8px + 2px) 0 var(--red-deep),
+    calc(var(--mx, 0.12) * -12px) calc(var(--my, 0.1) * -12px + 3px) 0 #8d0d12,
+    calc(var(--mx, 0.12) * -16px) calc(var(--my, 0.1) * -16px + 4px) 0 #8d0d12,
+    calc(var(--mx, 0.12) * -30px) calc(var(--my, 0.1) * -30px + 10px) 18px rgba(17, 17, 17, 0.25);
+  transition: transform 0.15s ease-out, text-shadow 0.15s ease-out;
+}
+.gloss-top, .gloss-bottom { transition: transform 0.25s ease-out; }
+.gloss-top { transform: translate(calc(var(--mx, 0) * 28px), calc(var(--my, 0) * 10px)); }
+.gloss-bottom { transform: translate(calc(var(--mx, 0) * -28px), calc(var(--my, 0) * -6px)); }
+/* phones have one picture per step, tilted by their own scroll position where the browser can */
+@supports (animation-timeline: view()) {
+  @keyframes phoneTilt {
+    from { transform: rotateY(-12deg) rotateX(7deg) rotateZ(2deg); }
+    to { transform: rotateY(12deg) rotateX(-7deg) rotateZ(-2deg); }
+  }
+  .phone-scroll { animation: phoneTilt linear both; animation-timeline: view(); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .local-3d, .gloss-top, .gloss-bottom { transform: none; transition: none; }
+  .phone-scroll { animation: none; }
+}
+
+/* Film: scenes driven by --p, see components/Film.tsx */
+.film .cue { opacity: min(clamp(0, (var(--p, 0) - var(--a)) * 14 + 0.5, 1), clamp(0, (var(--b) - var(--p, 0)) * 14 + 0.5, 1)); translate: 0 calc((1 - clamp(0, (var(--p, 0) - var(--a)) * 14 + 0.5, 1)) * 16px); }
+.film .film-bar { opacity: clamp(0.15, (var(--a) - var(--p, 0)) * 40, 1); }
+.film-stage {
+  position: absolute; left: 50%; top: 50%;
+  width: max(100vw, calc(100svh * 2752 / 1536)); aspect-ratio: 2752 / 1536;
+  translate: -50% calc(-50% - var(--p, 0) * 7svh);
+  scale: calc(1 + var(--p, 0) * 0.4); transform-origin: 50% 55%;
+}
+/* a living hand: it sways as the story scrolls */
+.film-hand { transform: rotate(calc(sin(var(--p, 0) * 22) * 1.4deg)) translate(calc(sin(var(--p, 0) * 17) * 0.8%), calc(sin(var(--p, 0) * 31) * 0.9%)) scale(1.02); transform-origin: 70% 100%; }
+.film-screen { container-type: inline-size; border-radius: 12.6% / 6.25%; }
+.film .film-screen .cue { translate: none; } /* nothing on the display may slide off the glass */
+@media (prefers-reduced-motion: reduce) {
+  .film-stage { scale: 1; translate: -50% -50%; }
+}
+
+/* a soft light behind the hero text only, so the painting keeps its colour */
+.hero-light { background: radial-gradient(ellipse max(44%, 330px) 42% at 50% 30%, rgba(237, 236, 231, 0.94) 35%, rgba(237, 236, 231, 0) 100%); }

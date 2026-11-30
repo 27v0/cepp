@@ -87,7 +87,7 @@ async function renderCard(pack: FieldPack, w: Wrap): Promise<Blob> {
 
   g.font = '600 120px "Inter Tight", sans-serif';
   g.fillText(w.persona.name, 80, 900);
-  g.font = '400 italic 48px "Instrument Serif", serif';
+  g.font = '500 44px "Inter Tight", sans-serif';
   g.fillStyle = 'rgba(242,241,236,0.75)';
   g.fillText(w.persona.line, 80, 975);
 
@@ -143,7 +143,7 @@ function WrappedStory({ pack, wrap, onClose }: { pack: FieldPack; wrap: Wrap; on
   const slides = [
     <div key="0" className="flex h-full flex-col justify-end">
       <p className="font-label text-[11px] text-white/60">{pack.destination} · {new Date().getFullYear()}</p>
-      <h2 className="font-editorial mt-2 text-[64px] leading-[0.95]">Your trip,<br /><span className="italic">wrapped.</span></h2>
+      <h2 className="font-medium tracking-tight mt-2 text-[64px] leading-[0.95]">Your trip,<br /><span>wrapped.</span></h2>
     </div>,
     <div key="1" className="flex h-full flex-col justify-center">
       <div className="font-dot text-[140px] leading-none text-[var(--red)]">{wrap.places.length}</div>
@@ -167,7 +167,7 @@ function WrappedStory({ pack, wrap, onClose }: { pack: FieldPack; wrap: Wrap; on
     <div key="4" className="flex h-full flex-col justify-center">
       <p className="font-label text-[11px] text-white/60">Your travel type</p>
       <h3 className="mt-3 text-[52px] font-semibold leading-none tracking-[-0.03em]">{wrap.persona.name}</h3>
-      <p className="font-editorial mt-4 text-3xl italic text-white/80">{wrap.persona.line}</p>
+      <p className="font-medium tracking-tight mt-4 text-3xl text-white/80">{wrap.persona.line}</p>
     </div>,
     <div key="5" className="flex h-full items-center justify-center py-4">
       {preview ? (
@@ -376,7 +376,7 @@ export function TripSheet({ pack, open, onClose, onPlan }: TripSheetProps) {
         <div className="fixed inset-0 z-[65] flex items-end bg-black/40" onClick={() => setPlanning(false)}>
           <div className="mx-auto w-full max-w-md rounded-t-[28px] bg-[var(--paper)] px-5 pb-[max(env(safe-area-inset-bottom),20px)] pt-5" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Plan settings">
             <p className="font-label text-[10px] text-[var(--muted)]">Plan {list.title} · {items.length} stops</p>
-            <h3 className="font-editorial mt-1 text-[30px] leading-tight">How long, how fast, what do you love?</h3>
+            <h3 className="font-medium tracking-tight mt-1 text-[30px] leading-tight">How long, how fast, what do you love?</h3>
 
             <p className="font-label mt-5 text-[9px] text-[var(--muted)]">Days</p>
             <div className="mt-2 flex gap-2">

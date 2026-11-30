@@ -1,5 +1,6 @@
+import { CeppLogo } from './CeppLogo';
 import { useMemo, useRef, useState } from 'react';
-import { ArrowUp, ArrowUpRight, Languages, Play } from 'lucide-react';
+import { ArrowUp, Languages, Play } from 'lucide-react';
 import type { FieldPack, Landmark } from '../types/cepp';
 import type { TabId } from './StatusHeader';
 import { routesForPack } from '../data/routes';
@@ -15,7 +16,7 @@ interface HomeTabProps {
   onOpenTab: (tab: TabId) => void;
   onOpenSos: () => void;
   onOpenTrip: () => void;
-  onAsk: (prompt: string) => void;
+  onYes: (prompt: string) => void;
   simulateOffline: boolean;
   onToggleSimulateOffline?: () => void;
   onAskAboutLandmark: (l: Landmark) => void;
@@ -57,7 +58,7 @@ export function HomeTab({
   onOpenTab,
   onOpenSos,
   onOpenTrip,
-  onAsk,
+  onYes,
   simulateOffline,
   onAskAboutLandmark,
   onOpenRoute,
@@ -141,21 +142,24 @@ export function HomeTab({
       {/* FRIEND — speaks first: a suggestion for right now */}
       <button
         type="button"
-        onClick={() => onAsk(`${suggestion.text} Tell me more: how do I get there and what should I know?`)}
+        onClick={() => onYes(suggestion.text)}
         className={`${tile} panel col-span-2 row-span-2 flex flex-col justify-between p-4`}
       >
         <div className="flex items-center justify-between">
-          <span className="font-label text-[9px] text-[var(--muted)]">{suggestion.label}</span>
+          <span className="inline-flex items-center gap-1.5 text-[14px] font-semibold">
+            <CeppLogo className="h-6 w-6 rounded-full" />
+            Cepp:
+            <span className={`led ${suggestion.source === 'on_device' ? 'led-on' : suggestion.source === 'in_cloud' ? 'led-amber' : 'led-off'}`} />
+            <span className="sr-only">from {suggestion.source === 'local_cache' ? 'Cepp' : engine}</span>
+          </span>
           <span className="h-4 w-7 text-[var(--ink)]"><DotWave live={onDeviceReady || effectiveOnline} /></span>
         </div>
-        <p className="font-editorial line-clamp-5 text-[19px] leading-[1.15]">{suggestion.text}</p>
-        <div className="flex items-center justify-between">
-          <span className="font-label inline-flex items-center gap-1.5 text-[8px] text-[var(--muted)]">
-            <span className={`led ${suggestion.source === 'on_device' ? 'led-on' : suggestion.source === 'in_cloud' ? 'led-amber' : 'led-off'}`} />
-            {suggestion.source === 'local_cache' ? 'Cepp' : engine}
-          </span>
-          <ArrowUpRight className="h-4 w-4" />
-        </div>
+        {/* a message from Cepp, and our answer typed and waiting to be sent */}
+        <p className="my-1 line-clamp-5 self-start rounded-[18px] rounded-bl-[4px] bg-[var(--ink)] px-3 py-2.5 text-left text-[14px] leading-[1.3] text-white">{suggestion.text}</p>
+        <span className="flex items-center justify-between rounded-full border border-[var(--ink)]/25 py-[3px] pl-3.5 pr-[3px]">
+          <span className="text-[14px] font-semibold">Yes!</span>
+          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--red)] text-white"><ArrowUp className="h-4 w-4" /></span>
+        </span>
       </button>
 
       {/* NEAREST — analog compass */}

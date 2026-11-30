@@ -82,8 +82,8 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,
-        globIgnores: ['**/maps/**', '**/images/landing/**'],
-        navigateFallbackDenylist: [/^\/images\//], // so the photo credits file opens, not the app shell
+        globIgnores: ['**/maps/**', '**/images/landing/**', '**/images/share.jpg'],
+        navigateFallbackDenylist: [/^\/images\//, /^\/privacy/], // so the photo credits file opens, not the app shell
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/protomaps\.github\.io\/basemaps-assets\//,
