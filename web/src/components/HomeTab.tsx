@@ -126,10 +126,11 @@ export function HomeTab({
           <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/35" />
           <div className="relative flex h-full flex-col justify-between px-5 pb-[42px] pt-[max(env(safe-area-inset-top),16px)] sm:px-7">
             <div />
-            <button type="button" onClick={() => onOpenTab('map')} className="text-left">
+            <button type="button" onClick={() => onOpenTab('map')} className="mb-5 text-left">
               <div className="text-[34px] font-semibold leading-none tracking-[-0.03em]">{pack.destination}</div>
               <div className="font-label mt-1.5 text-[9px] text-white/75">{greeting} · {pack.country}</div>
             </button>
+            <a href="/#region" target="_blank" rel="noopener" className="font-label absolute bottom-[42px] left-5 text-[8px] text-white/80 underline sm:left-7">More places soon · add yours</a>
             <button type="button" onClick={() => onOpenTab('discover')} className="font-label absolute bottom-[42px] right-5 inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-3.5 text-[9px] text-[var(--ink)] sm:right-7">
               <Play className="h-3 w-3 fill-current" /> Discover
             </button>
