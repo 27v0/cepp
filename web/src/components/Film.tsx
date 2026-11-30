@@ -48,6 +48,8 @@ function Scene({ label, children }: { label: string; children: ReactNode }) {
       removeEventListener('resize', onScroll);
     };
   }, []);
+  // a re-rendered card starts unpositioned (top left) until the next scroll
+  useEffect(() => aim(ref.current!));
   return (
     <section ref={ref} aria-label={label} className="film relative h-[900svh]">
       <div className="sticky top-0 h-svh overflow-hidden bg-[#2a1a12] text-white">{children}</div>

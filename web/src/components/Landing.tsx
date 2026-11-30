@@ -27,7 +27,7 @@ const gloss = 'absolute left-1/2 -translate-x-1/2 whitespace-nowrap text-[11px] 
 const STEPS = [
   {
     img: 'home',
-    alt: 'Cepp home screen with the nearest place, a suggestion for this afternoon, popular routes and the local tools button',
+    alt: 'Cepp home screen with the nearest place, a suggestion for this afternoon, popular routes and the help button',
     title: 'It speaks first',
     body: 'Open it and there is already an idea for this hour, near where you stand. Behind it is a city file checked by hand: places, routes and phrases.',
   },

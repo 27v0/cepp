@@ -314,12 +314,12 @@ private fun TripTile(vm: CeppViewModel, onOpen: (String) -> Unit, modifier: Modi
 @Composable
 private fun LocalButton(onClick: () -> Unit, modifier: Modifier) {
     Column(
-        modifier.shadow(8.dp, CircleShape).background(Ink, CircleShape).clip(CircleShape)
-            .clickable(onClickLabel = "Local tools and emergency help", role = Role.Button, onClick = onClick),
+        modifier.shadow(8.dp, CircleShape, ambientColor = Red, spotColor = Red).background(Red, CircleShape).clip(CircleShape)
+            .clickable(onClickLabel = "Emergency help and local tools", role = Role.Button, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(painterResource(R.drawable.ic_compass), "Local", Modifier.size(22.dp), tint = Color.White)
-        Label("Local", 7.sp, Color.White, Modifier.padding(top = 4.dp))
+        Icon(painterResource(R.drawable.ic_shield_alert), null, Modifier.size(22.dp), tint = Color.White)
+        Label("Help", 7.sp, Color.White, Modifier.padding(top = 4.dp))
     }
 }

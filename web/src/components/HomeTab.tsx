@@ -1,6 +1,6 @@
 import { CeppLogo } from './CeppLogo';
 import { useMemo, useRef, useState } from 'react';
-import { ArrowUp, Languages, Play, Compass } from 'lucide-react';
+import { ArrowUp, Languages, Play, ShieldAlert } from 'lucide-react';
 import type { FieldPack, Landmark } from '../types/cepp';
 import type { TabId } from './StatusHeader';
 import { routesForPack } from '../data/routes';
@@ -246,11 +246,11 @@ export function HomeTab({
         <button
           type="button"
           onClick={() => onOpenTab('tools')}
-          aria-label="Local tools and emergency help"
-          className="flex aspect-square w-full max-h-full flex-col items-center justify-center rounded-full bg-[var(--ink)] text-white shadow-[0_8px_20px_rgba(17,17,17,0.28)]"
+          aria-label="Emergency help and local tools"
+          className="flex aspect-square w-full max-h-full flex-col items-center justify-center rounded-full bg-[var(--red)] text-white shadow-[0_8px_20px_rgba(215,25,33,0.35)]"
         >
-          <Compass className="h-5 w-5" />
-          <span className="font-label mt-1 text-[7px]">Local</span>
+          <ShieldAlert className="h-5 w-5" />
+          <span className="font-label mt-1 text-[7px]">Help</span>
         </button>
       </div>
       {pull && firstReel && (
