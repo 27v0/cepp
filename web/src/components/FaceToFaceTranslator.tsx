@@ -18,6 +18,8 @@ interface SpeechRecognitionLike {
   stop: () => void;
 }
 
+type Output = { text: string; phonetic?: string; replies?: { en: string; local: string }[] };
+
 function getSpeechLang(languageName: string): string {
   const lower = languageName.toLowerCase();
   if (lower.includes('turkish')) return 'tr-TR';
@@ -33,10 +35,8 @@ function getSpeechLang(languageName: string): string {
 export function FaceToFaceTranslator({ pack, simulateOffline }: FaceToFaceTranslatorProps) {
   const [travelerInput, setTravelerInput] = useState('');
   const [localInput, setLocalInput] = useState('');
-  const [travelerOutput, setTravelerOutput] = useState<{ text: string; phonetic?: string } | null>(
-    null
-  );
-  const [localOutput, setLocalOutput] = useState<{ text: string; phonetic?: string } | null>(null);
+  const [travelerOutput, setTravelerOutput] = useState<Output | null>(null);
+  const [localOutput, setLocalOutput] = useState<Output | null>(null);
   const [loadingSide, setLoadingSide] = useState<'traveler' | 'local' | null>(null);
   const [listeningSide, setListeningSide] = useState<'traveler' | 'local' | null>(null);
   const [lastEngine, setLastEngine] = useState<string | null>(null);
@@ -62,7 +62,7 @@ export function FaceToFaceTranslator({ pack, simulateOffline }: FaceToFaceTransl
         setLocalOutput({ text: res.translated, phonetic: res.phonetic });
         speak(res.translated, getSpeechLang(pack.localLanguage));
       } else {
-        setTravelerOutput({ text: res.translated, phonetic: res.phonetic });
+        setTravelerOutput({ text: res.translated, phonetic: res.phonetic, replies: res.replies });
         speak(res.translated, 'en-US');
       }
     } finally {
@@ -129,15 +129,30 @@ export function FaceToFaceTranslator({ pack, simulateOffline }: FaceToFaceTransl
           )}
         </div>
 
-        <div className="flex flex-1 items-center py-3">
+        <div className="flex min-h-0 flex-1 items-center overflow-y-auto py-3">
           {receiving ? (
             <span className="inline-flex items-center gap-2 text-sm text-[var(--muted)]">
               <Loader2 className="h-4 w-4 animate-spin" /> Translating…
             </span>
           ) : output ? (
             <div>
-              <div className="text-[28px] font-semibold leading-tight tracking-[-0.02em]">{output.text}</div>
+              <div className={`${output.replies?.length ? 'text-[20px]' : 'text-[28px]'} font-semibold leading-tight tracking-[-0.02em]`}>{output.text}</div>
               {output.phonetic && <div className="font-mono mt-1 text-xs text-[var(--muted)]">[{output.phonetic}]</div>}
+              {output.replies?.map((r) => (
+                <button
+                  key={r.en}
+                  type="button"
+                  // shown to the local as if the traveler had said it; no second model call
+                  onClick={() => {
+                    setLocalOutput({ text: r.local });
+                    setTravelerOutput({ ...output, replies: [] });
+                    speak(r.local, getSpeechLang(pack.localLanguage));
+                  }}
+                  className="mr-1.5 mt-1.5 rounded-[18px] bg-[var(--ink)] px-3.5 py-2 text-left text-[13px] text-white"
+                >
+                  {r.en}
+                </button>
+              ))}
             </div>
           ) : (
             <p className="font-medium tracking-tight text-[26px] leading-tight text-[var(--muted)]">

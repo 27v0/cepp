@@ -13,6 +13,8 @@ export interface TranslationResult {
   translated: string;
   phonetic: string;
   tip: string;
+  /** Ready answers to what the local said: `en` to choose by, `local` to show and say. */
+  replies?: { en: string; local: string }[];
   inferenceSource: InferenceOrigin;
   latencyMs: number;
   modelLabel: string;
@@ -44,8 +46,8 @@ function buildCompactPackContext(pack: FieldPack, query: string, compact = false
   const landmarkText = topLandmarks
     .map((l) =>
       compact
-        ? `- ${l.name} (${l.signalWarning}, ${l.duration}): ${l.summary} ${l.tips}`
-        : `- ${l.name} (${l.localName}, ${l.category}, signal: ${l.signalWarning}, duration: ${l.duration}): ${l.summary} History: ${l.history} Tips: ${l.tips}`
+        ? `- ${l.name} (${l.signalWarning}, visit time once there, not travel time: ${l.duration}): ${l.summary} ${l.tips}`
+        : `- ${l.name} (${l.localName}, ${l.category}, signal: ${l.signalWarning}, visit time once there (not travel time): ${l.duration}): ${l.summary} History: ${l.history} Tips: ${l.tips}`
     )
     .join('\n');
 
@@ -237,11 +239,18 @@ export async function translateWithHybridAI(
   const targetLang = direction === 'to-local' ? pack.localLanguage : 'English';
   const prompt = [
     `Translate the traveler's phrase into natural, polite ${targetLang}.`,
-    `Return ONLY valid JSON with keys: "translated", "phonetic", "tip".`,
+    // speech-to-text turns "Göreme" into "good ema": the model gets the names it should have heard
+    pack.localLanguage === 'Turkish'
+      ? `The phrase may come from speech recognition and contain mis-heard words. If something sounds like one of these local place names, it is that place: ${pack.landmarks.map((l) => l.localName.split(' (')[0]).join(', ')}, Göreme, Ürgüp, Avanos, Uçhisar, Ortahisar, Nevşehir.`
+      : 'The phrase may come from speech recognition; fix obviously mis-heard words.',
+    `Return ONLY valid JSON with keys: "translated", "phonetic", "tip"` +
+      (direction === 'to-local'
+        ? '.'
+        : `, "replies": 3 short, different answers the traveler might give back to this, each {"en": "in English", "local": "the same in ${pack.localLanguage}"}. Do not invent prices, addresses or hotel names in them.`),
     `Phrase: "${text}"`,
   ].join('\n');
 
-  const parseJson = (raw: string): { translated: string; phonetic: string; tip: string } => {
+  const parseJson = (raw: string): Pick<TranslationResult, 'translated' | 'phonetic' | 'tip' | 'replies'> => {
     const cleaned = raw.replace(/```json|```/g, '').trim();
     const match = cleaned.match(/\{[\s\S]*\}/);
     if (match) {
@@ -251,6 +260,9 @@ export async function translateWithHybridAI(
           translated: String(parsed.translated || raw),
           phonetic: String(parsed.phonetic || ''),
           tip: String(parsed.tip || ''),
+          replies: (Array.isArray(parsed.replies) ? parsed.replies : [])
+            .filter((r: { en?: unknown; local?: unknown } | null) => typeof r?.en === 'string' && r.en && typeof r.local === 'string' && r.local)
+            .slice(0, 3),
         };
       } catch {
         // fallback below

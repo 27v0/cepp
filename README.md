@@ -29,7 +29,7 @@ A travel companion for Cappadocia, where valleys and underground cities cut the 
 - **Dead zones.** The model on the phone keeps answering without a signal.
 - **Privacy.** When an on-device model is available, the SOS sentence is written there and the location stays on the phone.
 - **Quality when it matters.** Detailed trip plans go to a larger cloud model.
-- **Never invented.** Places, phone numbers and distances come from the city file and OpenStreetMap, not from a model. The AI's SOS sentence is checked against those facts and replaced by a template if it adds anything.
+- **Never invented.** Places, phone numbers and distances come from the city file and OpenStreetMap, not from a model. The AI's SOS sentence must match a fixed template filled with OpenStreetMap names; otherwise it is dropped and only the GPS position is shown.
 
 ## How Firebase AI Logic is used
 
