@@ -142,7 +142,10 @@ struct HomeView: View {
     @Environment(Model.self) private var model
     @AppStorage("done") private var done = ""
     @State private var list = false
-    @State private var wrapped = false
+    @AppStorage("list") private var listId = ""
+    @AppStorage("mine_cappadocia") private var mine = ""
+    /// How far the end of the page is below the bottom of the screen
+    @State private var below: CGFloat = 0
 
     var body: some View {
         GeometryReader { geo in
@@ -173,13 +176,18 @@ struct HomeView: View {
                         .clipShape(UnevenRoundedRectangle(topLeadingRadius: 26, topTrailingRadius: 26))
                         .padding(.top, -24)
                 }
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { below = $0 - geo.frame(in: .global).maxY }
             }
+            // a swipe up past the end of the home pulls up Discover
+            .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { drag in
+                if below < 8, drag.translation.height < -80, abs(drag.translation.height) > abs(drag.translation.width) * 1.5 { model.cover = .discover }
+            })
             .scrollBounceBehavior(.basedOnSize)
             .ignoresSafeArea(edges: .top)
         }
         .buttonStyle(.plain)
         .background(Color.paper)
-        .sheet(isPresented: $list) { tripList.font(inter(17)) }
+        .fullScreenCover(isPresented: $list) { TripView().font(inter(17)) }
     }
 
     private var sheet: some View {
@@ -296,7 +304,7 @@ struct HomeView: View {
     private var checked: Set<String> { Set(done.split(separator: "\n").map(String.init)) }
 
     private var trip: some View {
-        let items = model.city.trip
+        let items = model.city.items(model.city.list(id: listId, mine: mine).ids)
         let count = items.filter { checked.contains($0.key) }.count
         return Button { list = true } label: {
             VStack(spacing: 10) {
@@ -313,25 +321,5 @@ struct HomeView: View {
             .padding(.vertical, 6)
             .panel()
         }
-    }
-
-    private var tripList: some View {
-        List {
-            Button { wrapped = true } label: { Label("Wrap my trip", systemImage: "sparkles").font(inter(17, 600)) }
-            ForEach(model.city.trip, id: \.key) { item in
-            Button {
-                var next = checked
-                if next.remove(item.key) == nil { next.insert(item.key) }
-                done = next.joined(separator: "\n")
-            } label: {
-                Label(item.title, systemImage: checked.contains(item.key) ? "checkmark.circle.fill" : "circle")
-            }
-            .accessibilityAddTraits(checked.contains(item.key) ? .isSelected : [])
-            }
-        }
-        .fullScreenCover(isPresented: $wrapped) { WrappedView(checked: checked).font(inter(17)) }
-        .scrollContentBackground(.hidden)
-        .presentationBackground(Color.paper)
-        .presentationDetents([.medium, .large])
     }
 }

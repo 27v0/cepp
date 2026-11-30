@@ -15,26 +15,16 @@ enum Cover: String, Identifiable {
     var id: String { rawValue }
 }
 
-let cityFiles = ["cappadocia", "petra", "zion"]
-
 func loadCity(_ file: String) -> City {
     parseCity(Bundle.main.url(forResource: file, withExtension: "md").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "")
 }
 
 @Observable
 final class Model: NSObject, CLLocationManagerDelegate {
-    private(set) var cityFile = UserDefaults.standard.string(forKey: "city") ?? "cappadocia"
-    private(set) var city = loadCity(UserDefaults.standard.string(forKey: "city") ?? "cappadocia")
+    // one pilot region; more arrive as city files do
+    let cityFile = "cappadocia"
+    let city = loadCity("cappadocia")
     var cover: Cover?
-
-    func choose(_ file: String) {
-        guard file != cityFile else { return }
-        cityFile = file
-        city = loadCity(file)
-        messages = []
-        route = []
-        UserDefaults.standard.set(file, forKey: "city")
-    }
 
     /// Baked road minutes between places, keyed "idA|idB"
     var legs: [String: Int] {

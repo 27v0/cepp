@@ -70,32 +70,34 @@ struct DiscoverView: View {
 struct CitiesView: View {
     @Environment(Model.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
-        let cities = cityFiles.map { (file: $0, city: loadCity($0)) }
+        let city = model.city
         TabView {
-            ForEach(cities, id: \.file) { entry in
-                fill(photo(entry.file == "cappadocia" ? nil : entry.city.cover))
-                    .overlay(shade)
-                    .overlay(alignment: .bottomLeading) {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(entry.city.country.uppercased()).font(mono(10)).opacity(0.75)
-                            Text(entry.city.name).font(inter(44, 600))
-                            Text("\(entry.city.places.count) places").font(inter(14)).opacity(0.8)
-                            pill(entry.file == model.cityFile ? "You're here · continue" : "Explore", filled: true) {
-                                model.choose(entry.file)
-                                dismiss()
-                            }.padding(.top, 14)
-                        }
-                        .foregroundStyle(.white).padding(24).padding(.bottom, 50)
-                    }
-                    .ignoresSafeArea()
+            page(fill(photo(nil)), city.country, city.name, "\(city.places.count) places · offline map", "You're here · continue") { dismiss() }
+            page(fill(bundled("cepp_logo_sky")), "Your region", "Coming soon", "Know a place well? Add it with us.", "Tell us about your city") {
+                if let url = URL(string: "https://cepp.com.tr/#region") { openURL(url) }
             }
         }
         .tabViewStyle(.page)
         .ignoresSafeArea()
         .overlay(alignment: .topTrailing) { closeButton { dismiss() }.padding(.trailing, 16) }
         .background(.black)
+    }
+
+    private func page(_ art: some View, _ top: String, _ title: String, _ note: String, _ button: String, action: @escaping () -> Void) -> some View {
+        art.overlay(shade)
+            .overlay(alignment: .bottomLeading) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(top.uppercased()).font(mono(10)).opacity(0.75)
+                    Text(title).font(inter(44, 600))
+                    Text(note).font(inter(14)).opacity(0.8)
+                    pill(button, filled: true, action: action).padding(.top, 14)
+                }
+                .foregroundStyle(.white).padding(24).padding(.bottom, 50)
+            }
+            .ignoresSafeArea()
     }
 }
 
@@ -207,78 +209,5 @@ struct PlanView: View {
             Text(title).font(inter(15, 600)).foregroundStyle(filled ? .white : Color.ink)
                 .frame(maxWidth: .infinity).frame(height: 52).background(filled ? Color.ink : Color.card, in: Capsule()).overlay(Capsule().stroke(Color.rule))
         }
-    }
-}
-
-/// The trip as a six-slide story, with a card to share
-struct WrappedView: View {
-    @Environment(Model.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    let checked: Set<String>
-    @State private var step = 0
-
-    var body: some View {
-        let city = model.city
-        let items = city.trip.filter { checked.contains($0.key) }
-        let seen = items.filter { $0.key.hasPrefix("place:") }.compactMap { item in city.places.first { "place:\($0.id)" == item.key } }
-        let acts = items.filter { $0.key.hasPrefix("act:") }
-        let km = Int(zip(seen, seen.dropFirst()).map { distanceKm($0.coords, $1.coords) }.reduce(0, +).rounded())
-        let persona: (String, String) = seen.contains { $0.category == "underground" } ? ("The Explorer", "You went where the signal could never follow.")
-            : seen.contains { $0.category == "food" } ? ("The Taster", "You ate the city, one clay pot at a time.")
-            : seen.contains { $0.category == "heritage" } ? ("The Historian", "A thousand years of stories, and you saw them.")
-            : ("The Wanderer", "Valleys, ridges, and long golden walks.")
-        let card = VStack(alignment: .leading, spacing: 14) {
-            Text("\(city.name.uppercased()) · WRAPPED").font(mono(12)).opacity(0.65)
-            Text(persona.0).font(inter(44, 600))
-            Text("\(seen.count) places · \(km) km · \(acts.count) experiences").font(dots(20)).foregroundStyle(Color.sos)
-            Text(persona.1).font(inter(20, 600))
-            Text("cepp.com.tr").font(mono(11)).opacity(0.5)
-        }
-        .foregroundStyle(.white).padding(28).frame(width: 340, alignment: .leading).background(Color.ink)
-
-        VStack(spacing: 16) {
-            HStack(spacing: 6) { ForEach(0..<6, id: \.self) { Capsule().fill(.white.opacity($0 <= step ? 1 : 0.2)).frame(height: 4) } }
-            HStack {
-                Spacer()
-                closeButton { dismiss() }
-            }
-            VStack(alignment: .leading, spacing: 10) {
-                switch step {
-                case 0:
-                    Text(city.name.uppercased()).font(mono(11)).opacity(0.65)
-                    Text("Your trip,\nwrapped.").font(inter(54, 600))
-                case 1:
-                    Text("\(seen.count)").font(dots(140)).foregroundStyle(Color.sos)
-                    Text("places seen with your own eyes.").font(inter(24, 600))
-                    Text(seen.map(\.name).joined(separator: " · ")).font(inter(14)).opacity(0.65)
-                case 2:
-                    Text("\(km) km").font(dots(80))
-                    Text("between the places you checked off.").font(inter(24, 600))
-                case 3:
-                    Text("EXPERIENCES").font(mono(11)).opacity(0.65)
-                    ForEach(acts, id: \.key) { Text("• \($0.title)").font(inter(20, 600)) }
-                    if acts.isEmpty { Text("Nothing ticked yet. Plenty for next time.").opacity(0.65) }
-                case 4:
-                    Text("YOUR TRAVEL TYPE").font(mono(11)).opacity(0.65)
-                    Text(persona.0).font(inter(52, 600))
-                    Text(persona.1).font(inter(26, 600)).opacity(0.8)
-                default:
-                    card.clipShape(RoundedRectangle(cornerRadius: 18))
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-            .onTapGesture { if step < 5 { step += 1 } }
-            .accessibilityAction { if step < 5 { step += 1 } }
-            if step < 5 {
-                Text("TAP TO CONTINUE").font(mono(10)).opacity(0.5)
-            } else if let image = ImageRenderer(content: card).uiImage {
-                ShareLink(item: Image(uiImage: image), preview: SharePreview("My \(city.name), wrapped", image: Image(uiImage: image))) {
-                    Text("Share to stories").font(inter(16, 600)).foregroundStyle(Color.ink).frame(maxWidth: .infinity).frame(height: 56).background(.white, in: Capsule())
-                }
-            }
-        }
-        .foregroundStyle(.white).padding(.horizontal, 24).padding(.vertical, 16)
-        .background(Color.ink)
     }
 }

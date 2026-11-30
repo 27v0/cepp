@@ -10,6 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -23,14 +24,15 @@ import com.cepp.app.CeppViewModel
 import com.cepp.app.R
 import com.cepp.app.ui.theme.*
 
-// Announced, not built: no city file yet, so painted art instead of photos
-private val soon = listOf("Istanbul" to "Turkey", "Kyoto" to "Japan", "Marrakech" to "Morocco", "Cusco" to "Peru")
+// Announced, not built: new regions are applied for on the website
+private val soon = listOf("Coming soon" to "Your region")
 
 /** Full screen, one city per page; swipe sideways to browse. */
 @Composable
 fun CityScreen(vm: CeppViewModel, onClose: () -> Unit) {
     // only promise a map where one is bundled
     val assets = LocalContext.current.assets
+    val web = LocalUriHandler.current
     val maps = remember { assets.list("").orEmpty().toSet() }
     val pages = vm.cities.size + soon.size
     val pager = rememberPagerState(vm.cities.indexOf(vm.city).coerceAtLeast(0)) { pages }
@@ -50,21 +52,24 @@ fun CityScreen(vm: CeppViewModel, onClose: () -> Unit) {
                     Label(country, 10.sp, Color.White.copy(alpha = 0.75f))
                     Text(name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 44.sp, lineHeight = 46.sp)
                     Text(
-                        city?.let { "${it.places.size} places" + if (it.mapFile in maps) " · offline map" else "" } ?: "Cepp is still packing for this one.",
+                        city?.let { "${it.places.size} places" + if (it.mapFile in maps) " · offline map" else "" } ?: "Know a place well? Add it with us.",
                         color = Color.White.copy(alpha = 0.8f), fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp),
                     )
                     Box(
                         Modifier.padding(top = 20.dp).fillMaxWidth().height(56.dp).clip(CircleShape)
-                            .background(if (city != null) Color.White else Color.White.copy(alpha = 0.15f))
-                            .clickable(enabled = city != null, role = Role.Button) {
-                                vm.chooseCity(city!!)
-                                onClose()
+                            .background(Color.White)
+                            .clickable(role = Role.Button) {
+                                if (city == null) web.openUri("https://cepp.com.tr/#region")
+                                else {
+                                    vm.chooseCity(city)
+                                    onClose()
+                                }
                             },
                         Alignment.Center,
                     ) {
                         Text(
-                            if (city == null) "Coming soon" else if (city.id == vm.city.id) "You're here · continue" else "Explore",
-                            color = if (city != null) Ink else Color.White.copy(alpha = 0.8f), fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                            if (city == null) "Tell us about your city" else if (city.id == vm.city.id) "You're here · continue" else "Explore",
+                            color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
                         )
                     }
                 }

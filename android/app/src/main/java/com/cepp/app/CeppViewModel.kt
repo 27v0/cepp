@@ -49,8 +49,8 @@ data class Message(
 data class MapRoute(val title: String, val stops: List<Place>, val note: String = "", val origin: Origin? = null)
 
 class CeppViewModel(app: Application) : AndroidViewModel(app) {
-    // shortcut: three small files parsed on the main thread; move off it if the list grows
-    val cities: List<City> = listOf("cappadocia.md", "cities/petra.md", "cities/zion.md")
+    // one pilot region; more arrive as city files do
+    val cities: List<City> = listOf("cappadocia.md")
         .map { path -> parseCity(app.assets.open(path).bufferedReader().use { it.readText() }) }
     private val prefs = app.getSharedPreferences("cepp", Context.MODE_PRIVATE)
     var city by mutableStateOf(cities.find { it.id == prefs.getString("city", null) } ?: cities.first())

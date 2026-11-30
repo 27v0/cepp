@@ -1,7 +1,7 @@
 import AVFoundation
 import Speech
 
-/// Tap to start, tap again to stop and translate.
+/// Tap to start; a pause (or a second tap) stops and translates.
 @Observable
 final class Listener {
     private(set) var language: String?
@@ -9,12 +9,11 @@ final class Listener {
     @ObservationIgnored private var request: SFSpeechAudioBufferRecognitionRequest?
     @ObservationIgnored private var task: SFSpeechRecognitionTask?
     @ObservationIgnored private var done: (() -> Void)?
+    @ObservationIgnored private var silence: DispatchWorkItem?
 
     func toggle(_ code: String, names: [String], heard: @escaping (String) -> Void, done: @escaping () -> Void) {
         if language != nil {
-            let finish = self.done
-            stop()
-            finish?()
+            finish()
             return
         }
         SFSpeechRecognizer.requestAuthorization { status in
@@ -25,6 +24,12 @@ final class Listener {
                 }
             }
         }
+    }
+
+    private func finish() {
+        let send = done
+        stop()
+        send?()
     }
 
     private func start(_ code: String, _ names: [String], _ heard: @escaping (String) -> Void, _ done: @escaping () -> Void) {
@@ -46,7 +51,17 @@ final class Listener {
             self.done = done
             language = code
             task = recognizer.recognitionTask(with: request) { result, _ in
-                if let text = result?.bestTranscription.formattedString { DispatchQueue.main.async { heard(text) } }
+                guard let result else { return }
+                DispatchQueue.main.async {
+                    // a late result from a stopped turn must not touch the next one
+                    guard self.request === request else { return }
+                    heard(result.bestTranscription.formattedString)
+                    self.silence?.cancel()
+                    if result.isFinal { return self.finish() }
+                    let wait = DispatchWorkItem { [weak self] in self?.finish() }
+                    self.silence = wait
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.8, execute: wait)
+                }
             }
         } catch {
             stop()
@@ -54,6 +69,8 @@ final class Listener {
     }
 
     func stop() {
+        silence?.cancel()
+        silence = nil
         engine.stop()
         engine.inputNode.removeTap(onBus: 0)
         request?.endAudio()

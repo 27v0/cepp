@@ -11,8 +11,9 @@ struct Place: Identifiable {
     let image: String?
 }
 
-struct TripItem { let key, title: String }
-struct Activity { let id, title: String; let at, time: String? }
+struct TripItem { let key, title, detail: String; let image: String?; let isPlace: Bool }
+struct CityList { let id, title: String; let ids: [String]; let blurb: String }
+struct Activity { let id, title: String; let at, time: String?; let detail: String }
 struct Phrase { let category, english, local, phonetic: String }
 struct HelpPlace { let kind, name: String; let coords: LatLng; let phone: String?; let er: Bool }
 struct LocalSection { let title: String; let lines: [String] }
@@ -27,6 +28,7 @@ struct City {
     let help: [HelpPlace]
     /// The first list under "## Lists": what the home counts off
     let trip: [TripItem]
+    let lists: [CityList]
     let cover, currency: String
 
     var voiceCode: String { ["Turkish": "tr-TR", "Arabic": "ar-SA"][language] ?? "en-US" }
@@ -90,8 +92,8 @@ func parseCity(_ markdown: String) -> City {
             image: kv["image"].map { ($0 as NSString).lastPathComponent })
     }
     let activities: [Activity] = items("Things to do").compactMap { item in
-        let kv = fields(item.body).kv
-        return kv["id"].map { Activity(id: $0, title: item.title, at: kv["at"], time: kv["time"]) }
+        let (kv, prose) = fields(item.body)
+        return kv["id"].map { Activity(id: $0, title: item.title, at: kv["at"], time: kv["time"], detail: prose.joined(separator: " ")) }
     }
     let phrases: [Phrase] = (sections["Phrases"] ?? []).compactMap { line in
         let c = line.split(separator: "|", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces) }
@@ -118,8 +120,14 @@ func parseCity(_ markdown: String) -> City {
         local: items("Like a local").map { LocalSection(title: $0.title, lines: bullets($0.body)) },
         help: help,
         trip: bullets(items("Lists").first?.body ?? []).compactMap { id in
-            if let a = activities.first(where: { $0.id == id }) { return TripItem(key: "act:\(id)", title: a.title) }
-            return places.first { $0.id == id }.map { TripItem(key: "place:\($0.id)", title: $0.name) }
+            if let a = activities.first(where: { $0.id == id }) { return TripItem(key: "act:\(id)", title: a.title, detail: a.detail, image: nil, isPlace: false) }
+            return places.first { $0.id == id }.map { TripItem(key: "place:\($0.id)", title: $0.name, detail: $0.summary, image: $0.image, isPlace: true) }
+        },
+        lists: items("Lists").map { item in
+            let (kv, prose) = fields(item.body)
+            return CityList(
+                id: kv["id"] ?? item.title.lowercased(), title: item.title, ids: bullets(prose),
+                blurb: prose.first { !$0.hasPrefix("- ") } ?? "")
         },
         cover: ((meta["cover"] ?? "cappadocia-cover.jpg") as NSString).lastPathComponent, currency: meta["currency"] ?? "")
 }
