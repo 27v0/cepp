@@ -3,6 +3,9 @@ options:
   deploymentTarget:
     iOS: "17.0"
 packages:
+  MapLibre:
+    url: https://github.com/maplibre/maplibre-gl-native-distribution
+    from: 6.10.0
   Firebase:
     url: https://github.com/firebase/firebase-ios-sdk
     # 13.0.0 removed HybridModel, so stay on 12.x
@@ -39,9 +42,15 @@ targets:
       - path: ../android/app/src/main/res/drawable-nodpi/cepp_logo_sky.jpg
       - path: ../android/app/src/main/assets/images/topics
         type: folder
+      - path: ../android/app/src/main/assets/map
+        type: folder
+      - path: ../web/public/maps/cappadocia.pmtiles
+        buildPhase: resources
       - path: ../web/public/images/places
         type: folder
     dependencies:
+      - package: MapLibre
+        product: MapLibre
       - package: Firebase
         product: FirebaseCore
       - package: Firebase
