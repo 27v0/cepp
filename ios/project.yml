@@ -18,6 +18,15 @@ targets:
       - path: ../web/public/images/cappadocia-cover.jpg
       - path: ../android/app/src/main/assets/map/cappadocia.sos.json
         buildPhase: resources
+      - path: ../android/app/src/main/res/font/inter_tight.ttf
+        buildPhase: resources
+      - path: ../android/app/src/main/res/font/doto.ttf
+        buildPhase: resources
+      - path: ../android/app/src/main/res/font/space_mono_regular.ttf
+        buildPhase: resources
+      - path: ../android/app/src/main/res/font/space_mono_bold.ttf
+        buildPhase: resources
+      - path: ../android/app/src/main/res/drawable-nodpi/cepp_logo_sky.jpg
       - path: ../web/public/images/places
         type: folder
     dependencies:

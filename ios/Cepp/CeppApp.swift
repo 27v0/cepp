@@ -29,6 +29,7 @@ struct CeppApp: App {
     @State private var model = Model()
 
     init() {
+        registerFonts()
         guard Backend.configured else { return }
         AppCheck.setAppCheckProviderFactory(CheckFactory())
         FirebaseApp.configure()

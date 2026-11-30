@@ -11,6 +11,7 @@ struct Place: Identifiable {
     let image: String?
 }
 
+struct TripItem { let key, title: String }
 struct Activity { let id, title: String; let at, time: String? }
 struct Phrase { let category, english, local, phonetic: String }
 struct HelpPlace { let kind, name: String; let coords: LatLng; let phone: String?; let er: Bool }
@@ -24,6 +25,8 @@ struct City {
     let phrases: [Phrase]
     let local: [LocalSection]
     let help: [HelpPlace]
+    /// The first list under "## Lists": what the home counts off
+    let trip: [TripItem]
 }
 
 private func blocks(_ text: String, _ mark: String) -> [(title: String, body: [String])] {
@@ -109,7 +112,11 @@ func parseCity(_ markdown: String) -> City {
         friendVoice: (sections["Friend's voice"] ?? []).joined(separator: " ").trimmingCharacters(in: .whitespaces),
         tips: bullets(sections["Field tips"] ?? []), places: places, activities: activities, phrases: phrases,
         local: items("Like a local").map { LocalSection(title: $0.title, lines: bullets($0.body)) },
-        help: help)
+        help: help,
+        trip: bullets(items("Lists").first?.body ?? []).compactMap { id in
+            if let a = activities.first(where: { $0.id == id }) { return TripItem(key: "act:\(id)", title: a.title) }
+            return places.first { $0.id == id }.map { TripItem(key: "place:\($0.id)", title: $0.name) }
+        })
 }
 
 func distanceKm(_ a: LatLng, _ b: LatLng) -> Double {
@@ -129,11 +136,32 @@ func bearingDeg(_ from: LatLng, _ to: LatLng) -> Double {
 private func octant(_ deg: Double) -> Int { Int((deg / 45).rounded()) % 8 }
 func compassWord(_ deg: Double) -> String { ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][octant(deg)] }
 
+func compassShort(_ deg: Double) -> String { ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][octant(deg)] }
+
 func formatKm(_ km: Double) -> String {
     km < 1 ? "\(Int((km * 1000).rounded())) m" : String(format: km < 10 ? "%.1f km" : "%.0f km", km)
 }
 
+struct Route: Identifiable { let id, title: String; let stops: [Place] }
+
 extension City {
+    /// Same three themes and nearest-next ordering as Android
+    var routes: [Route] {
+        let themes: [(String, String, (Place) -> Bool)] = [
+            ("taste", "Taste tour", { $0.category == "food" }),
+            ("history", "Ancient & sacred", { ($0.category == "heritage" || $0.category == "underground") && !$0.tags.contains("start") && !$0.tags.contains("town") }),
+            ("popular", "The classics", { $0.category == "viewpoint" || $0.category == "valley" }),
+        ]
+        return themes.compactMap { id, title, pick in
+            var left = places.filter(pick), stops: [Place] = [], at = center
+            while let i = left.indices.min(by: { distanceKm(at, left[$0].coords) < distanceKm(at, left[$1].coords) }) {
+                at = left[i].coords
+                stops.append(left.remove(at: i))
+            }
+            return stops.count < 2 ? nil : Route(id: id, title: title, stops: stops)
+        }
+    }
+
     var center: LatLng {
         LatLng(lat: places.map(\.coords.lat).reduce(0, +) / Double(places.count),
                lng: places.map(\.coords.lng).reduce(0, +) / Double(places.count))
