@@ -13,7 +13,7 @@ struct MapView: View {
     var body: some View {
         Group {
             if model.cityFile == "cappadocia" && OfflineMap.style != nil {
-                OfflineMap(places: places, selected: $selected).ignoresSafeArea(edges: .top)
+                OfflineMap(places: places, selected: $selected, line: Roads.path(model.route)).ignoresSafeArea(edges: .top)
             } else {
                 appleMap
             }
@@ -43,6 +43,7 @@ struct MapView: View {
     private var appleMap: some View {
         Map(position: $camera) {
             UserAnnotation()
+            if model.route.count > 1 { MapPolyline(coordinates: Roads.path(model.route)).stroke(Color.sos, lineWidth: 4) }
             ForEach(places) { place in
                 Annotation(place.name, coordinate: coordinate(place)) {
                     Button { withAnimation { selected = place.id } } label: {

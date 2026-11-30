@@ -5,6 +5,7 @@ import SwiftUI
 struct OfflineMap: UIViewRepresentable {
     let places: [Place]
     @Binding var selected: String?
+    let line: [CLLocationCoordinate2D]
 
     static var style: URL? = {
         guard let tiles = Bundle.main.url(forResource: "cappadocia", withExtension: "pmtiles"),
@@ -40,6 +41,13 @@ struct OfflineMap: UIViewRepresentable {
                 return pin
             }
             map.addAnnotations(c.pins)
+            if let old = c.road { map.removeAnnotation(old); c.road = nil }
+            if line.count > 1 {
+                var points = line
+                let road = MLNPolyline(coordinates: &points, count: UInt(points.count))
+                c.road = road
+                map.addAnnotation(road)
+            }
         }
         if selected != c.selected {
             c.selected = selected
@@ -59,6 +67,7 @@ struct OfflineMap: UIViewRepresentable {
         var ids: [String] = []
         var pins: [Pin] = []
         var selected: String?
+        var road: MLNPolyline?
 
         init(_ parent: OfflineMap) { self.parent = parent }
 
@@ -80,9 +89,46 @@ struct OfflineMap: UIViewRepresentable {
             return view
         }
 
+        func mapView(_ mapView: MLNMapView, strokeColorForShapeAnnotation annotation: MLNShape) -> UIColor { UIColor(Color.sos) }
+        func mapView(_ mapView: MLNMapView, lineWidthForPolylineAnnotation annotation: MLNPolyline) -> CGFloat { 4 }
+
         func mapView(_ mapView: MLNMapView, didSelect annotation: MLNAnnotation) {
             if let id = (annotation as? Pin)?.place?.id { parent.selected = id }
             mapView.deselectAnnotation(annotation, animated: false)
         }
+    }
+}
+
+/// Same baked legs as Android and the web (map/roads.json, keyed "idA|idB"); a missing leg is drawn straight.
+enum Roads {
+    private struct Leg: Decodable { let line: String }
+    private struct File: Decodable { let legs: [String: Leg] }
+
+    private static let legs: [String: Leg] = Bundle.main.url(forResource: "roads", withExtension: "json", subdirectory: "map")
+        .flatMap { try? Data(contentsOf: $0) }
+        .flatMap { try? JSONDecoder().decode(File.self, from: $0) }?.legs ?? [:]
+
+    static func path(_ stops: [Place]) -> [CLLocationCoordinate2D] {
+        zip(stops, stops.dropFirst()).flatMap { a, b -> [CLLocationCoordinate2D] in
+            if let leg = legs["\(a.id)|\(b.id)"] { return decode(leg.line) }
+            if let leg = legs["\(b.id)|\(a.id)"] { return decode(leg.line).reversed() }
+            return [a, b].map { CLLocationCoordinate2D(latitude: $0.coords.lat, longitude: $0.coords.lng) }
+        }
+    }
+
+    /// Google encoded polyline.
+    private static func decode(_ s: String) -> [CLLocationCoordinate2D] {
+        var out: [CLLocationCoordinate2D] = [], sum = [0, 0], k = 0, shift = 0, result = 0
+        for byte in s.utf8 {
+            let b = Int(byte) - 63
+            result |= (b & 0x1f) << shift
+            shift += 5
+            if b >= 0x20 { continue }
+            sum[k] += result & 1 == 1 ? ~(result >> 1) : result >> 1
+            (shift, result) = (0, 0)
+            if k == 1 { out.append(CLLocationCoordinate2D(latitude: Double(sum[0]) / 1e5, longitude: Double(sum[1]) / 1e5)) }
+            k = 1 - k
+        }
+        return out
     }
 }
