@@ -28,6 +28,7 @@ import androidx.lifecycle.viewModelScope
 import com.cepp.app.ai.Origin
 import com.cepp.app.ai.askFriend
 import com.cepp.app.ai.Translation
+import com.cepp.app.ai.Reply
 import com.cepp.app.ai.prepareOnDevice
 import com.cepp.app.ai.translate
 import kotlinx.coroutines.Dispatchers
@@ -159,6 +160,13 @@ class CeppViewModel(app: Application) : AndroidViewModel(app) {
             translating = null
             spoken(result)
         }
+    }
+
+    /** A suggested answer: shown to the local as if the traveler had said it. No second model call. */
+    fun answerWith(reply: Reply) {
+        val heard = forTraveler ?: return
+        forLocal = Translation(reply.local, "", heard.origin)
+        forTraveler = heard.copy(replies = emptyList())
     }
 
     // GPS: satellite based, works with no signal

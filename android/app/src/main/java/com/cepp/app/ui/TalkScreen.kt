@@ -46,6 +46,9 @@ import androidx.compose.ui.unit.sp
 import com.cepp.app.CeppViewModel
 import com.cepp.app.R
 import com.cepp.app.ai.Translation
+import com.cepp.app.ai.Reply
+import android.os.Build
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.cepp.app.ui.theme.*
 import java.util.Locale
 
@@ -56,6 +59,7 @@ fun TalkScreen(vm: CeppViewModel) {
     var flipped by rememberSaveable { mutableStateOf(true) }
     val speak = rememberSpeaker()
     val localLocale = localeFor(city.localLanguage)
+    val placeNames = remember(city) { ArrayList(city.places.map { it.localName.substringBefore(" (") } + city.name) }
     // What the traveler says is shown and read to the local, and the other way round
     val submit = { text: String, fromTraveler: Boolean ->
         vm.translatePhrase(text, toLocal = fromTraveler) { speak(it.text, if (fromTraveler) localLocale else Locale.US) }
@@ -76,6 +80,7 @@ fun TalkScreen(vm: CeppViewModel) {
                     onReplay = { speak(it, localLocale) },
                     onSubmit = { submit(it, false) },
                     Modifier.weight(1f).background(Card).statusBarsPadding().rotate(if (flipped) 180f else 0f),
+                    biasing = placeNames,
                 )
                 Row(
                     Modifier.fillMaxWidth().background(Ink).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -107,6 +112,11 @@ fun TalkScreen(vm: CeppViewModel) {
                     onSubmit = { submit(it, true) },
                     Modifier.weight(1f).padding(bottom = dockBottomPadding() + 60.dp), // clear of the dock
                     idle = { FaceToFace() },
+                    onReply = {
+                        vm.answerWith(it)
+                        speak(it.local, localLocale)
+                    },
+                    biasing = placeNames,
                 )
             }
 
@@ -163,6 +173,8 @@ private fun Half(
     onSubmit: (String) -> Unit,
     modifier: Modifier,
     idle: (@Composable () -> Unit)? = null,
+    onReply: (Reply) -> Unit = {},
+    biasing: ArrayList<String> = arrayListOf(),
 ) {
     val focus = LocalFocusManager.current
     val context = LocalContext.current
@@ -183,9 +195,20 @@ private fun Half(
             when {
                 loading -> Text("Translating…", color = Muted, fontSize = 14.sp)
                 heard != null -> Column(Modifier.clickable(onClickLabel = "Read aloud") { onReplay(heard.text) }) {
-                    Text(heard.text, fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold)
+                    val size = if (heard.replies.isEmpty()) 28 else 20
+                    Text(heard.text, fontSize = size.sp, lineHeight = (size + 4).sp, fontWeight = FontWeight.SemiBold)
                     if (heard.phonetic.isNotEmpty()) {
                         Text("[${heard.phonetic}]", fontFamily = SpaceMono, fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 4.dp))
+                    }
+                    heard.replies.forEach { reply ->
+                        Text(
+                            reply.english,
+                            Modifier.padding(top = 6.dp).clip(RoundedCornerShape(18.dp)).background(Ink)
+                                .clickable(onClickLabel = "Say this", role = Role.Button) { onReply(reply) }
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                            color = Color.White,
+                            fontSize = 13.sp,
+                        )
                     }
                 }
                 idle != null -> idle()
@@ -198,6 +221,8 @@ private fun Half(
                     val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                         .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                         .putExtra(RecognizerIntent.EXTRA_LANGUAGE, locale.toLanguageTag())
+                    // Android 13+: hint the names the recognizer would otherwise miss
+                    if (Build.VERSION.SDK_INT >= 33) intent.putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, biasing)
                     try {
                         listen.launch(intent)
                     } catch (e: ActivityNotFoundException) {

@@ -149,14 +149,21 @@ suspend fun askFriend(
     return Answer(city.fileAnswer(question), Origin.CITY_FILE)
 }
 
-data class Translation(val text: String, val phonetic: String, val origin: Origin)
+/** A ready answer for the traveler: [english] to choose by, [local] to show and say. */
+data class Reply(val english: String, val local: String)
+
+data class Translation(val text: String, val phonetic: String, val origin: Origin, val replies: List<Reply> = emptyList())
 
 /** Port of translateWithHybridAI. Falls back to the phrasebook when no model answers. */
 @OptIn(PublicPreviewAPI::class)
 suspend fun translate(city: City, phrase: String, toLocal: Boolean): Translation {
     val prompt = listOf(
         "Translate the traveler's phrase into natural, polite ${if (toLocal) city.localLanguage else "English"}.",
-        "Return ONLY valid JSON with keys: \"translated\", \"phonetic\", \"tip\".",
+        // speech-to-text turns "Göreme" into "good ema": the model gets the names it should have heard
+        "The phrase may come from speech recognition and contain mis-heard words. If something sounds like one of these local place names, it is that place: ${city.places.joinToString(", ") { it.localName.substringBefore(" (") }}, Göreme, Ürgüp, Avanos, Uçhisar, Ortahisar, Nevşehir.".takeIf { city.localLanguage == "Turkish" } ?: "The phrase may come from speech recognition; fix obviously mis-heard words.",
+        "Return ONLY valid JSON with keys: \"translated\", \"phonetic\"" +
+            if (toLocal) "."
+            else ", \"replies\": 3 short, different answers the traveler might give back to this, each {\"en\": \"in English\", \"local\": \"the same in ${city.localLanguage}\"}. Do not invent prices, addresses or hotel names in them.",
         "Phrase: \"$phrase\"",
     ).joinToString("\n")
     try {
@@ -169,6 +176,12 @@ suspend fun translate(city: City, phrase: String, toLocal: Boolean): Translation
                 json?.optString("translated")?.ifBlank { null } ?: raw,
                 json?.optString("phonetic").orEmpty(),
                 origin,
+                json?.optJSONArray("replies")?.let { all ->
+                    (0 until all.length()).mapNotNull { i ->
+                        val r = all.optJSONObject(i) ?: return@mapNotNull null
+                        Reply(r.optString("en"), r.optString("local")).takeIf { it.english.isNotBlank() && it.local.isNotBlank() }
+                    }.take(3)
+                }.orEmpty(),
             )
         }
     } catch (e: CancellationException) {
