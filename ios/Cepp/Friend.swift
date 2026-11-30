@@ -8,6 +8,11 @@ enum Origin: String { case onDevice = "On-device", cloud = "Cloud", cityFile = "
 
 struct AIError: Error {}
 
+/// A ready answer for the traveler: `en` to choose by, `local` to show and say.
+struct Reply: Decodable, Hashable { let en: String; let local: String }
+
+private struct Heard: Decodable { let translated: String; let replies: [Reply]? }
+
 private func generate(_ prompt: String, seconds: Double = 20) async throws -> (text: String, origin: Origin) {
     guard Backend.configured else { throw AIError() }
     return try await withThrowingTaskGroup(of: (String, Origin).self) { group in
@@ -88,13 +93,24 @@ extension City {
     }
 
     /// Falls back to the phrasebook when no model answers.
-    func translate(_ phrase: String, toLocal: Bool) async -> (text: String, origin: Origin) {
-        let ask = "Translate the traveler's phrase into natural, polite \(toLocal ? language : "English"). Reply with the translation only.\nPhrase: \"\(phrase)\""
+    func translate(_ phrase: String, toLocal: Bool) async -> (text: String, origin: Origin, replies: [Reply]) {
+        // dictation turns "Göreme" into "good ema": the model gets the names it should have heard
+        let names = places.map { $0.localName.components(separatedBy: " (")[0] } + ["Göreme", "Ürgüp", "Avanos", "Uçhisar", "Ortahisar", "Nevşehir"]
+        let ask = "Translate the traveler's phrase into natural, polite \(toLocal ? language : "English").\n" +
+            "The phrase may come from dictation and contain mis-heard words. If something sounds like one of these local place names, it is that place: \(names.joined(separator: ", ")).\n" +
+            (toLocal ? "Reply with the translation only."
+                : "Return ONLY valid JSON: {\"translated\": \"...\", \"replies\": [3 short, different answers the traveler might give back, each {\"en\": \"in English\", \"local\": \"the same in \(language)\"}]}. Do not invent prices, addresses or hotel names in the replies.") +
+            "\nPhrase: \"\(phrase)\""
         if let answer = try? await generate(ask, seconds: 15) {
-            return (answer.text.trimmingCharacters(in: CharacterSet(charactersIn: "\"“”")), answer.origin)
+            let quotes = CharacterSet(charactersIn: "\"“”")
+            if !toLocal, let start = answer.text.firstIndex(of: "{"), let end = answer.text.lastIndex(of: "}"),
+               let json = try? JSONDecoder().decode(Heard.self, from: Data(answer.text[start...end].utf8)) {
+                return (json.translated, answer.origin, Array((json.replies ?? []).prefix(3)))
+            }
+            return (answer.text.trimmingCharacters(in: quotes), answer.origin, [])
         }
         let match = phrases.first { $0.english.localizedCaseInsensitiveContains(phrase) || $0.local.localizedCaseInsensitiveContains(phrase) }
-        return (match.map { toLocal ? $0.local : $0.english } ?? "No AI right now. Try the phrasebook below.", .cityFile)
+        return (match.map { toLocal ? $0.local : $0.english } ?? "No AI right now. Try the phrasebook below.", .cityFile, [])
     }
 
     /// Has the model write the call for help into the fixed template: on-device when the phone can, so the
