@@ -322,3 +322,11 @@ html:has(.landing) { scroll-behavior: smooth; }
 @keyframes scrollCue { 0%, 100% { translate: 0 0; } 50% { translate: 0 8px; } }
 .scroll-cue { animation: scrollCue 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .scroll-cue { animation: none; } }
+/* iOS kills the tab when these become dozens of huge GPU layers, so phones get flat ones */
+@media (max-width: 767px) {
+  .device { transform-style: flat; }
+  .device-side { display: none; }
+  .phone-scroll { animation: none; }
+  .film-stage { translate: -50% -50%; scale: 1.17; }
+  .film-hand { transform: scale(1.02); }
+}
