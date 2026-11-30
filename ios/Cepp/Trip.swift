@@ -319,7 +319,7 @@ struct WrappedView: View {
         .frame(width: 360, height: 640)
         .environment(\.dynamicTypeSize, .large)
 
-        VStack(spacing: 16) {
+        return VStack(spacing: 16) {
             HStack(spacing: 6) { ForEach(0..<6, id: \.self) { Capsule().fill(.white.opacity($0 <= step ? 1 : 0.2)).frame(height: 4) } }
             HStack {
                 Spacer()
