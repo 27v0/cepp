@@ -115,7 +115,7 @@ fun CeppApp(vm: CeppViewModel) {
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(Paper).logoPattern()) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Paper)) {
         val scope = rememberCoroutineScope()
         val open: (String) -> Unit = { name ->
             val page = tabs.indexOfFirst { it.route == name }
@@ -249,28 +249,6 @@ private fun NavHostController.open(name: String) {
     }
 }
 
-/** Our mark, upright and faint, in rows that step sideways so it runs diagonally. */
-@Composable
-private fun Modifier.logoPattern(): Modifier {
-    val logo = painterResource(R.drawable.ic_cepp)
-    val grain = remember { ShaderBrush(ImageShader(paperGrain().asImageBitmap(), TileMode.Repeated, TileMode.Repeated)) }
-    return drawBehind {
-        drawRect(grain)
-        val mark = Size(32.dp.toPx(), 36.8.dp.toPx())
-        val dx = 80.dp.toPx()
-        val dy = 60.dp.toPx()
-        val tint = ColorFilter.tint(Ink)
-        var row = 0
-        while (row * dy < size.height) {
-            var x = (row * dx * 0.375f) % dx - dx
-            while (x < size.width) {
-                translate(x, row * dy) { with(logo) { draw(mark, alpha = 0.04f, colorFilter = tint) } }
-                x += dx
-            }
-            row++
-        }
-    }
-}
 
 /** The PWA's max(safe-area, 12px), plus breathing room so the dock never touches 3-button navigation. */
 @Composable
@@ -326,7 +304,7 @@ private fun NavBarBacked(content: @Composable () -> Unit) {
 
 @Composable
 private fun ComingNext(name: String, onBack: () -> Unit) {
-    Box(Modifier.fillMaxSize().background(Paper).logoPattern()) {
+    Box(Modifier.fillMaxSize().background(Paper)) {
         IconButton(onBack, Modifier.statusBarsPadding().padding(8.dp)) {
             Icon(painterResource(R.drawable.ic_close), contentDescription = "Back to Home", tint = Ink)
         }
