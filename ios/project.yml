@@ -43,3 +43,10 @@ targets:
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: false
         INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: Cepp shows what is near you and puts your position on the emergency card.
+      configs:
+        # signing for TestFlight only (testflight.yml); on the target so Swift packages are untouched
+        Release:
+          CODE_SIGN_STYLE: Manual
+          CODE_SIGN_IDENTITY: Apple Distribution
+          DEVELOPMENT_TEAM: 9JJSDSA555
+          PROVISIONING_PROFILE_SPECIFIER: Cepp AppStore

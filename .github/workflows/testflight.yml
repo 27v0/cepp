@@ -1,0 +1,56 @@
+name: TestFlight
+# Push a tag such as testflight-1 to archive and upload.
+on:
+  push:
+    tags: ["testflight-*"]
+permissions:
+  contents: read
+jobs:
+  upload:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+      - name: Signing certificate and profile
+        env:
+          P12: ${{ secrets.APPLE_DIST_P12 }}
+          P12_PASSWORD: ${{ secrets.APPLE_DIST_P12_PASSWORD }}
+          PROFILE: ${{ secrets.APPLE_PROFILE }}
+          PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+        run: |
+          echo "$PLIST" | base64 -d > Cepp/GoogleService-Info.plist
+          echo "$P12" | base64 -d > "$RUNNER_TEMP/dist.p12"
+          kc="$RUNNER_TEMP/sign.keychain-db"; pass=$(uuidgen)
+          security create-keychain -p "$pass" "$kc"
+          security set-keychain-settings -lut 3600 "$kc"
+          security unlock-keychain -p "$pass" "$kc"
+          security import "$RUNNER_TEMP/dist.p12" -k "$kc" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -k "$pass" "$kc" >/dev/null
+          security list-keychains -d user -s "$kc" login.keychain-db
+          dir="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; mkdir -p "$dir"
+          echo "$PROFILE" | base64 -d > "$dir/cepp.mobileprovision"
+      - run: which xcodegen || brew install xcodegen
+      - run: xcodegen generate
+      - name: Archive
+        run: xcodebuild -project Cepp.xcodeproj -scheme Cepp -configuration Release -destination 'generic/platform=iOS' -archivePath build/Cepp.xcarchive CURRENT_PROJECT_VERSION=${{ github.run_number }} -quiet archive
+      - name: Export
+        run: |
+          cat > export.plist <<'P'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>teamID</key><string>9JJSDSA555</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
+            <key>provisioningProfiles</key><dict><key>com.cepp.app</key><string>Cepp AppStore</string></dict>
+          </dict></plist>
+          P
+          xcodebuild -exportArchive -archivePath build/Cepp.xcarchive -exportPath build/export -exportOptionsPlist export.plist
+      - name: Upload
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: xcrun altool --upload-app -t ios -f build/export/*.ipa -u "$APPLE_ID" -p @env:APPLE_APP_PASSWORD
