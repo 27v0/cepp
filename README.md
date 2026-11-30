@@ -19,10 +19,10 @@ A travel companion for Cappadocia, where valleys and underground cities cut the 
 | Chat with Cepp, grounded in the city file | ✓ | ✓ | ✓ |
 | Translation and phrasebook | ✓ | ✓ | ✓ |
 | SOS card: GPS position and a Turkish sentence to read to 112 | ✓ | ✓ | ✓ |
-| Map with places and "ask the map" | ✓ (offline once saved) | ✓ (offline) | |
-| Discover feed, routes, trip checklist | ✓ | ✓ | |
-| Trip recap card | ✓ | ✓ | |
-| Currency and weather cards | ✓ | ✓ | |
+| Map with places and "ask the map" | ✓ (offline once saved) | ✓ (offline) | ✓ (offline in Cappadocia) |
+| Discover feed, routes, trip checklist | ✓ | ✓ | ✓ |
+| Trip recap card | ✓ | ✓ | ✓ |
+| Currency and weather cards | ✓ | ✓ | ✓ |
 
 ## Why hybrid
 
@@ -88,7 +88,7 @@ Needs a Mac with Xcode 27 and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 2. `cd ios && xcodegen generate && open Cepp.xcodeproj`
 3. Simulator and debug builds use an App Check debug token: register it under *App Check → Manage debug tokens*.
 
-CI ([`ios.yml`](.github/workflows/ios.yml)) builds for the simulator and uploads screenshots.
+CI ([`ios.yml`](.github/workflows/ios.yml), run by hand) builds for the simulator and uploads screenshots.
 
 ## Credits and licenses
 
