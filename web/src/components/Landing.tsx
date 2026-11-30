@@ -6,7 +6,7 @@ import { CAPPADOCIA_PACK } from '../data/cappadociaPack';
 
 const APK_URL = 'https://github.com/27v0/cepp/releases/latest/download/cepp.apk';
 const REPO_URL = 'https://github.com/27v0/cepp';
-const TESTFLIGHT_URL = ''; // paste the public link once Beta App Review approves it
+const TESTFLIGHT_URL = 'https://testflight.apple.com/join/FSZ6gfj7';
 
 type InstallEvent = Event & { prompt: () => Promise<unknown> };
 // Chrome fires this once, possibly before React mounts, so it is caught at module load.
@@ -242,7 +242,7 @@ function Get() {
         <div className={card}>
           <h3 className="text-2xl font-semibold tracking-tight">iPhone app</h3>
           <p className="mt-3 flex-1 text-[var(--ink-2)]">
-            Chat, translation and SOS, through Apple’s TestFlight.{!TESTFLIGHT_URL && ' The public link is waiting for Apple’s review; until then use the web app.'}
+            Chat, translation, SOS and more, through Apple’s TestFlight. If the link is not accepting testers yet, Apple’s review is still pending; use the web app.
           </p>
           {TESTFLIGHT_URL
             ? <a href={TESTFLIGHT_URL} className={`${btnInk} mt-6`}>Join on TestFlight</a>

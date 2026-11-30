@@ -43,7 +43,7 @@ All AI inference goes through Firebase AI Logic, and every platform is protected
 
 Routing on web: offline uses `ONLY_ON_DEVICE`; online with a ready model uses `PREFER_ON_DEVICE`; otherwise `ONLY_IN_CLOUD`. Deep plans always use `ONLY_IN_CLOUD` (web and Android). If nothing answers, the app replies from the city file.
 
-On iOS, only the cloud path has been exercised so far (in the CI simulator). The on-device path needs iOS 26+ on an Apple Intelligence iPhone.
+On iOS, on-device chat was tested on an iPhone 17 with Wi-Fi and mobile data off; the cloud path was tested on an iPhone 14 Pro and in the CI simulator. The on-device path needs iOS 26+ on an Apple Intelligence iPhone.
 
 ## City files
 
