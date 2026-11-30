@@ -17,6 +17,7 @@ struct LocalView: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text(city.name.uppercased()).font(mono(10)).foregroundStyle(Color.muted)
                 Text("Like a local").font(inter(34, 600))
+                Glances()
                 HStack(spacing: 10) {
                     quick("SOS", "exclamationmark.shield", .sos, onSos)
                     quick("Call \(number)", "phone", .ink) { call(number) }

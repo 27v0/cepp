@@ -10,6 +10,8 @@ import Foundation
         expect(city.help.contains { $0.kind == "hospital" && $0.er && $0.phone != nil }, "hospital with ER and phone")
         expect(city.trip.count >= 5, "trip list: \(city.trip.count)")
         expect(city.routes.count == 3 && city.routes.allSatisfy { $0.stops.count >= 2 }, "routes")
+        expect(!city.dayRoute(hours: 9, startHour: 9, likes: [], easy: false, here: nil, legs: [:]).isEmpty, "day route")
+        expect(city.currencyCode == "TRY" && stayMinutes("1.5–2 hours") == 105, "currency, duration")
         let json = try Data(contentsOf: URL(fileURLWithPath: "../android/app/src/main/assets/map/cappadocia.sos.json"))
         let map = try JSONDecoder().decode(SosMap.self, from: json)
         let address = map.address(LatLng(lat: 38.65722, lng: 34.83510), accuracy: 20)

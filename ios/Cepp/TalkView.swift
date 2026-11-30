@@ -12,6 +12,7 @@ struct TalkView: View {
     /// Which half is waiting: true while translating into the local language
     @State private var translating: Bool?
     @State private var flipped = true
+    @State private var listener = Listener()
 
     var body: some View {
         let city = model.city
@@ -21,7 +22,7 @@ struct TalkView: View {
                     VStack(spacing: 0) {
                         VStack(spacing: 0) {
                             half(city.language, heard: forLocal, loading: translating == true, typed: $typedByThem, toLocal: false) {
-                                Text(city.language == "Turkish" ? "Merhaba! Konuşmak için aşağıya yazın." : "Type below to talk.")
+                                Text(city.language == "Turkish" ? "Merhaba! Konuşmak için mikrofona dokunun." : "Tap the mic and say something.")
                                     .font(inter(22, 600)).foregroundStyle(Color.muted)
                             }
                             .background(Color.card)
@@ -48,6 +49,7 @@ struct TalkView: View {
             }
         }
         .background(LogoPattern().ignoresSafeArea())
+        .onDisappear { listener.stop() }
         .onAppear {
             if demo == "talk" { typedByMe = "Where is the bus station?"; submit(typedByMe, toLocal: true) }
         }
@@ -61,12 +63,13 @@ struct TalkView: View {
                 Image(systemName: "person.fill").font(.system(size: 56)).foregroundStyle(Color.sos)
             }.accessibilityHidden(true)
             Text("Put the phone between you").font(inter(18, 600))
-            Text("Each of you types or dictates on your own half.").font(inter(13)).foregroundStyle(Color.muted)
+            Text("Each of you taps the mic on your own half.").font(inter(13)).foregroundStyle(Color.muted)
         }.multilineTextAlignment(.center).frame(maxWidth: .infinity)
     }
 
     private func half(_ language: String, heard: Heard?, loading: Bool, typed: Binding<String>, toLocal: Bool, @ViewBuilder idle: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let placeholder = idle()
+        return VStack(alignment: .leading, spacing: 8) {
             Text(language.uppercased()).font(mono(10)).foregroundStyle(Color.muted)
             GeometryReader { box in
                 ScrollView {
@@ -75,13 +78,13 @@ struct TalkView: View {
                             Text("Translating…").font(inter(14)).foregroundStyle(Color.muted)
                         } else if let heard {
                             // the top half shows the local language, the bottom one English
-                            Button { model.speak(heard.text, toLocal ? "en-US" : "tr-TR") } label: {
+                            Button { model.speak(heard.text, toLocal ? "en-US" : model.city.voiceCode) } label: {
                                 Text(heard.text).font(inter(heard.replies.isEmpty ? 28 : 20, 600)).multilineTextAlignment(.leading)
                             }.accessibilityHint("Reads aloud")
                             ForEach(heard.replies, id: \.self) { reply in
                                 Button {
                                     forLocal = (reply.local, heard.origin, [])
-                                    model.speak(reply.local, "tr-TR")
+                                    model.speak(reply.local, model.city.voiceCode)
                                 } label: {
                                     Text(reply.en).font(inter(13)).multilineTextAlignment(.leading).foregroundStyle(.white)
                                         .padding(.horizontal, 14).padding(.vertical, 8).background(Color.ink, in: RoundedRectangle(cornerRadius: 18))
@@ -89,13 +92,24 @@ struct TalkView: View {
                             }
                             Text(heard.origin.rawValue.uppercased()).font(mono(8)).foregroundStyle(Color.muted)
                         } else {
-                            idle()
+                            placeholder
                         }
                     }
                     .frame(maxWidth: .infinity, minHeight: box.size.height, alignment: .leading)
                 }
             }
             HStack(spacing: 8) {
+                Button {
+                    // the bottom half speaks English, the top one the local language
+                    let names = model.city.places.map { $0.localName.components(separatedBy: " (")[0] } + [model.city.name]
+                    listener.toggle(toLocal ? "en-US" : model.city.voiceCode, names: names, heard: { typed.wrappedValue = $0 }) {
+                        submit(typed.wrappedValue, toLocal: toLocal)
+                    }
+                } label: {
+                    Image(systemName: listener.language == (toLocal ? "en-US" : model.city.voiceCode) ? "stop.fill" : "mic.fill")
+                        .foregroundStyle(.white).frame(width: 56, height: 56)
+                        .background(listener.language == (toLocal ? "en-US" : model.city.voiceCode) ? Color.sos : Color.ink, in: Circle())
+                }.accessibilityLabel("Speak \(language)")
                 TextField("or type in \(language)", text: typed).font(inter(14)).padding(.horizontal, 16).frame(height: 48)
                     .background(Color.paper, in: Capsule()).submitLabel(.send).onSubmit { submit(typed.wrappedValue, toLocal: toLocal) }
                 Button { submit(typed.wrappedValue, toLocal: toLocal) } label: {
@@ -113,7 +127,7 @@ struct TalkView: View {
             Text("WORKS WITH ZERO SIGNAL").font(mono(10)).foregroundStyle(Color.muted)
             Text("Phrasebook").font(inter(28, 600))
             ForEach(model.city.phrases, id: \.local) { phrase in
-                Button { model.speak(phrase.local, "tr-TR") } label: {
+                Button { model.speak(phrase.local, model.city.voiceCode) } label: {
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(phrase.category.uppercased()).font(mono(8)).foregroundStyle(Color.sos)
@@ -137,7 +151,7 @@ struct TalkView: View {
             let answer = await model.city.translate(phrase, toLocal: toLocal)
             translating = nil
             if toLocal { forLocal = answer } else { forTraveler = answer }
-            model.speak(answer.text, toLocal ? "tr-TR" : "en-US")
+            model.speak(answer.text, toLocal ? model.city.voiceCode : "en-US")
         }
     }
 }

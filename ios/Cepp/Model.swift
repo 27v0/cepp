@@ -10,10 +10,40 @@ struct Message: Identifiable {
 }
 
 enum Screen: Hashable { case home, map, friend, talk, local }
+enum Cover: String, Identifiable {
+    case discover, plan, cities
+    var id: String { rawValue }
+}
+
+let cityFiles = ["cappadocia", "petra", "zion"]
+
+func loadCity(_ file: String) -> City {
+    parseCity(Bundle.main.url(forResource: file, withExtension: "md").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "")
+}
 
 @Observable
 final class Model: NSObject, CLLocationManagerDelegate {
-    let city = parseCity(Bundle.main.url(forResource: "cappadocia", withExtension: "md").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "")
+    private(set) var cityFile = UserDefaults.standard.string(forKey: "city") ?? "cappadocia"
+    private(set) var city = loadCity(UserDefaults.standard.string(forKey: "city") ?? "cappadocia")
+    var cover: Cover?
+
+    func choose(_ file: String) {
+        guard file != cityFile else { return }
+        cityFile = file
+        city = loadCity(file)
+        messages = []
+        route = []
+        UserDefaults.standard.set(file, forKey: "city")
+    }
+
+    /// Baked road minutes between places, keyed "idA|idB"
+    var legs: [String: Int] {
+        struct Leg: Decodable { let min: Int }
+        struct Roads: Decodable { let legs: [String: Leg] }
+        guard let url = Bundle.main.url(forResource: "\(cityFile).roads", withExtension: "json"), let data = try? Data(contentsOf: url),
+              let roads = try? JSONDecoder().decode(Roads.self, from: data) else { return [:] }
+        return roads.legs.mapValues(\.min)
+    }
     var screen = Screen.home
     // shortcut: chat lives as long as the process; persist it when it has to survive a relaunch
     var messages: [Message] = []

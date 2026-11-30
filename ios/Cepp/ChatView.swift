@@ -14,9 +14,21 @@ struct ChatView: View {
             header
             if model.messages.isEmpty {
                 Spacer(minLength: 0)
+                Button { model.cover = .plan } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("4 QUICK QUESTIONS · WORKS OFFLINE").font(mono(9)).opacity(0.6)
+                            Text("Plan my day").font(inter(29, 600))
+                            Text("A route with stops, times and drives, made for you.").font(inter(13)).opacity(0.7).multilineTextAlignment(.leading)
+                        }.frame(maxWidth: .infinity, alignment: .leading)
+                        Image(systemName: "arrow.up.right").frame(width: 48, height: 48).background(Color.sos, in: Circle())
+                    }
+                    .foregroundStyle(.white).padding(22).background(Color.ink, in: RoundedRectangle(cornerRadius: 26))
+                }
+                .buttonStyle(.plain).padding(.bottom, 20)
                 Text("OR JUST ASK").font(mono(9)).foregroundStyle(Color.muted).frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 10)
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) {
-                    ForEach(starters, id: \.self) { question in
+                    ForEach(model.cityFile == "cappadocia" ? starters : ["What should I see first in \(model.city.name)?", "Where do locals eat in \(model.city.name)?", "I have half a day, plan it for me"], id: \.self) { question in
                         Button { model.send(question) } label: {
                             Text(question).font(inter(13, 500)).multilineTextAlignment(.leading)
                                 .padding(.horizontal, 14).padding(.vertical, 12)

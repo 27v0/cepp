@@ -27,6 +27,10 @@ struct City {
     let help: [HelpPlace]
     /// The first list under "## Lists": what the home counts off
     let trip: [TripItem]
+    let cover, currency: String
+
+    var voiceCode: String { ["Turkish": "tr-TR", "Arabic": "ar-SA"][language] ?? "en-US" }
+    var currencyCode: String { currency.range(of: "[A-Z]{3}", options: .regularExpression).map { String(currency[$0]) } ?? "USD" }
 }
 
 private func blocks(_ text: String, _ mark: String) -> [(title: String, body: [String])] {
@@ -116,7 +120,8 @@ func parseCity(_ markdown: String) -> City {
         trip: bullets(items("Lists").first?.body ?? []).compactMap { id in
             if let a = activities.first(where: { $0.id == id }) { return TripItem(key: "act:\(id)", title: a.title) }
             return places.first { $0.id == id }.map { TripItem(key: "place:\($0.id)", title: $0.name) }
-        })
+        },
+        cover: ((meta["cover"] ?? "cappadocia-cover.jpg") as NSString).lastPathComponent, currency: meta["currency"] ?? "")
 }
 
 func distanceKm(_ a: LatLng, _ b: LatLng) -> Double {
@@ -174,5 +179,58 @@ extension City {
         guard let pick = activities.first(where: { $0.time == slot }) ?? activities.first else { return (label, "") }
         let place = places.first { $0.id == pick.at }.map { " at \($0.name.components(separatedBy: "(")[0].trimmingCharacters(in: .whitespaces))" } ?? ""
         return (label, "\(pick.title)\(place).")
+    }
+}
+
+// "Plan my day": a route from the city file and the answers. No AI, so it works offline. Same scoring as Android.
+struct DayStop { let place: Place; let arrive, stay, drive: Int }
+
+func clockText(_ minutes: Int) -> String { String(format: "%02d:%02d", minutes / 60 % 24, minutes % 60) }
+
+/// "1.5–2 hours" -> 105 minutes; an hour when unreadable.
+func stayMinutes(_ duration: String) -> Int {
+    let n = duration.split { !($0.isNumber || $0 == ".") }.compactMap { Double($0) }
+    return n.isEmpty ? 60 : Int(n.reduce(0, +) / Double(n.count) * (duration.contains("min") ? 1 : 60))
+}
+
+extension Place {
+    func matches(_ like: String) -> Bool {
+        switch like {
+        case "History": return category == "heritage" || category == "underground" || tags.contains("history")
+        case "Views": return category == "viewpoint" || ["viewpoint", "panorama", "sunset"].contains { tags.contains($0) }
+        case "Walks": return category == "trail" || category == "valley" || tags.contains("hiking")
+        default: return category == "food"
+        }
+    }
+}
+
+extension City {
+    func dayRoute(hours: Int, startHour: Int, likes: Set<String>, easy: Bool, here: LatLng?, legs: [String: Int]) -> [DayStop] {
+        var from = here.flatMap { distanceKm($0, center) < 80 ? $0 : nil } ?? center
+        var last: Place?
+        var clock = startHour * 60
+        let end = clock + hours * 60
+        var out: [DayStop] = []
+        var left = places.filter { !(easy && ($0.tags.contains("hiking") || $0.category == "trail")) }
+        while true {
+            func drive(_ p: Place) -> Int {
+                if let a = last, let minutes = legs["\(a.id)|\(p.id)"] ?? legs["\(p.id)|\(a.id)"] { return minutes }
+                return Int((distanceKm(from, p.coords) * 1.5).rounded()) // ~40 km/h on winding roads
+            }
+            func score(_ p: Place) -> Double {
+                Double(1 + 3 * likes.filter { p.matches($0) }.count) / Double(30 + drive(p) + stayMinutes(p.duration) / 3)
+            }
+            let fits = left.filter { p in
+                clock + drive(p) + stayMinutes(p.duration) <= end && !(p.tags.contains("evening") && clock < 16 * 60)
+                    && !(p.category == "food" && out.contains { $0.place.category == "food" })
+            }
+            guard let next = fits.max(by: { score($0) < score($1) }) else { return out }
+            let d = drive(next)
+            out.append(DayStop(place: next, arrive: clock + d, stay: stayMinutes(next.duration), drive: d))
+            clock += d + stayMinutes(next.duration)
+            left.removeAll { $0.id == next.id }
+            last = next
+            from = next.coords
+        }
     }
 }

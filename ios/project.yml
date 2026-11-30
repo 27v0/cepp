@@ -16,6 +16,16 @@ targets:
       - path: ../web/src/data/cities/cappadocia.md
         buildPhase: resources
       - path: ../web/public/images/cappadocia-cover.jpg
+      - path: ../web/src/data/cities/petra.md
+        buildPhase: resources
+      - path: ../web/src/data/cities/zion.md
+        buildPhase: resources
+      - path: ../web/src/data/cities/cappadocia.roads.json
+        buildPhase: resources
+      - path: ../web/src/data/cities/petra.roads.json
+        buildPhase: resources
+      - path: ../web/src/data/cities/zion.roads.json
+        buildPhase: resources
       - path: ../android/app/src/main/assets/map/cappadocia.sos.json
         buildPhase: resources
       - path: ../android/app/src/main/res/font/inter_tight.ttf
@@ -55,6 +65,8 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: true
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: false
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: Cepp listens while you hold a conversation so it can translate it.
+        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: Cepp turns your speech into text to translate it.
         INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: Cepp shows what is near you and puts your position on the emergency card.
       configs:
         # signing for TestFlight only (testflight.yml); on the target so Swift packages are untouched

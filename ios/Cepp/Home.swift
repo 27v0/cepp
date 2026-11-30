@@ -53,6 +53,15 @@ struct RootView: View {
         }
         .font(inter(17))
         .fullScreenCover(isPresented: $sos) { SosView().font(inter(17)) }
+        .fullScreenCover(item: $model.cover) { cover in
+            Group {
+                switch cover {
+                case .discover: DiscoverView()
+                case .plan: PlanView()
+                case .cities: CitiesView()
+                }
+            }.font(inter(17))
+        }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboard = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboard = false }
         .onAppear {
@@ -133,16 +142,30 @@ struct HomeView: View {
     @Environment(Model.self) private var model
     @AppStorage("done") private var done = ""
     @State private var list = false
+    @State private var wrapped = false
 
     var body: some View {
         GeometryReader { geo in
             ScrollView {
                 VStack(spacing: 0) {
                     // a third of the screen, running under the status bar
-                    fill(bundled("cappadocia-cover"))
+                    fill(photo(model.city.cover == "cappadocia-cover.jpg" ? nil : model.city.cover))
                         .overlay(LinearGradient(colors: [.black.opacity(0.3), .clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom))
                         .overlay(alignment: .bottomLeading) {
-                            Text(model.city.name).font(inter(36, 600)).foregroundStyle(.white).padding(.horizontal, 20).padding(.bottom, 40)
+                            Button { model.cover = .cities } label: {
+                                HStack(spacing: 6) {
+                                    Text(model.city.name).font(inter(32, 600)).lineLimit(2).multilineTextAlignment(.leading)
+                                    Image(systemName: "chevron.down").font(.system(size: 18, weight: .semibold))
+                                }.foregroundStyle(.white)
+                            }
+                            .accessibilityHint("Choose city")
+                            .padding(.leading, 20).padding(.trailing, 140).padding(.bottom, 40)
+                        }
+                        .overlay(alignment: .bottomTrailing) {
+                            Button { model.cover = .discover } label: {
+                                Label("DISCOVER", systemImage: "play.fill").font(mono(9)).foregroundStyle(Color.ink)
+                                    .padding(.horizontal, 14).frame(height: 36).background(.white, in: Capsule())
+                            }.padding(.trailing, 20).padding(.bottom, 40)
                         }
                         .frame(height: max(220, (geo.size.height + geo.safeAreaInsets.top) * 0.35))
                     sheet
@@ -293,7 +316,9 @@ struct HomeView: View {
     }
 
     private var tripList: some View {
-        List(model.city.trip, id: \.key) { item in
+        List {
+            Button { wrapped = true } label: { Label("Wrap my trip", systemImage: "sparkles").font(inter(17, 600)) }
+            ForEach(model.city.trip, id: \.key) { item in
             Button {
                 var next = checked
                 if next.remove(item.key) == nil { next.insert(item.key) }
@@ -302,7 +327,9 @@ struct HomeView: View {
                 Label(item.title, systemImage: checked.contains(item.key) ? "checkmark.circle.fill" : "circle")
             }
             .accessibilityAddTraits(checked.contains(item.key) ? .isSelected : [])
+            }
         }
+        .fullScreenCover(isPresented: $wrapped) { WrappedView(checked: checked).font(inter(17)) }
         .scrollContentBackground(.hidden)
         .presentationBackground(Color.paper)
         .presentationDetents([.medium, .large])
