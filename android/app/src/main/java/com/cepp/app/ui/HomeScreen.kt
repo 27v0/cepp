@@ -5,9 +5,7 @@ import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -24,9 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -63,7 +59,8 @@ import kotlinx.coroutines.launch
 private val Gap = 10.dp
 private val Gutter = 16.dp
 private val HeroRadius = 26.dp
-private val RoutesHeight = 144.dp
+private val RoutesHeight = 114.dp
+private val TitleHeight = 24.dp
 
 /**
  * The home is one bento "device face": 4 columns, 6 equal rows, no scrolling
@@ -78,10 +75,11 @@ fun HomeScreen(vm: CeppViewModel, onOpen: (String) -> Unit, onAsk: (String) -> U
         val row = (gridHeight - Gap * 5) / 6
         val col = (maxWidth - Gutter * 2 - Gap * 3) / 4
         val half = col * 2 + Gap
+        val essentials = row * 0.75f
         val tall = row * 2 + Gap
         // The top tiles take what is left, so the gap above the dock equals the 16dp under the hero.
         val dockClear = dockBottomPadding() + 60.dp + 16.dp // dock height + gap
-        val top = maxOf(maxHeight - dockClear - (tall + 20.dp - Gap) - RoutesHeight - row - Gap * 2, 160.dp)
+        val top = maxOf(maxHeight - dockClear - (tall + 20.dp - Gap) - RoutesHeight - essentials - TitleHeight * 3 - Gap * 5, 150.dp)
 
         Column(
             Modifier
@@ -92,20 +90,40 @@ fun HomeScreen(vm: CeppViewModel, onOpen: (String) -> Unit, onAsk: (String) -> U
             // Hero runs 20dp past its two rows (its corners flare down beside the next tiles, drawn above it)
             Hero(vm, onOpen, Modifier.fillMaxWidth().height(tall + 20.dp))
             Column(Modifier.offset(y = -Gap).padding(horizontal = Gutter), verticalArrangement = Arrangement.spacedBy(Gap)) {
+                SectionTitle("Where should we go?")
                 Row(Modifier.height(top), horizontalArrangement = Arrangement.spacedBy(Gap)) {
-                    NearestTile(city, vm.here, onAsk, Modifier.width(half).fillMaxHeight())
+                    NearestTile(city, vm.here, { place ->
+                        vm.mapRoute = MapRoute(place.name, listOf(place))
+                        onOpen("Map")
+                    }, Modifier.width(half).fillMaxHeight())
                     FriendTile(city, vm.here, vm.suggestion, onAsk, Modifier.width(half).fillMaxHeight())
                 }
-                RoutesTile(city, { route ->
+                val showRoute: (Route?) -> Unit = { route ->
                     vm.mapRoute = route?.let { MapRoute(it.title, it.stops) }
                     onOpen("Map")
-                }, Modifier.fillMaxWidth().height(RoutesHeight))
-                Row(Modifier.height(row), horizontalArrangement = Arrangement.spacedBy(Gap), verticalAlignment = Alignment.CenterVertically) {
+                }
+                SectionTitle("Popular routes") {
+                    // null route: the map with every place
+                    Box(Modifier.fillMaxHeight().clickable(onClickLabel = "All places on the map", role = Role.Button) { showRoute(null) }, Alignment.Center) {
+                        Label("Explore all →", 8.sp, Red, bold = true)
+                    }
+                }
+                RoutesTile(city, showRoute, Modifier.fillMaxWidth().height(RoutesHeight))
+                SectionTitle("Essentials of the city")
+                Row(Modifier.height(essentials), horizontalArrangement = Arrangement.spacedBy(Gap), verticalAlignment = Alignment.CenterVertically) {
                     TripTile(vm, onOpen, Modifier.weight(1f).fillMaxHeight())
-                    SosButton({ onOpen("SOS") }, Modifier.size(minOf(col, row)))
+                    SosButton({ onOpen("SOS") }, Modifier.size(minOf(col, essentials)))
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String, trailing: @Composable () -> Unit = {}) {
+    Row(Modifier.fillMaxWidth().height(TitleHeight).padding(horizontal = 4.dp), verticalAlignment = Alignment.Bottom) {
+        Text(text, Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        trailing()
     }
 }
 
@@ -147,6 +165,7 @@ private fun Hero(vm: CeppViewModel, onOpen: (String) -> Unit, modifier: Modifier
                 Icon(painterResource(R.drawable.ic_chevron_down), null, Modifier.offset(y = 4.dp).size(24.dp), tint = Color.White)
             }
         }
+        SwipeHint("Swipe up", Color.White, Modifier.align(Alignment.BottomEnd).padding(end = 38.dp, bottom = 86.dp))
         Row(
             Modifier
                 .align(Alignment.BottomEnd)
@@ -165,86 +184,52 @@ private fun Hero(vm: CeppViewModel, onOpen: (String) -> Unit, modifier: Modifier
     }
 }
 
-/** Dot-matrix "voice" glyph. Static: nothing is live until AI lands. */
-@Composable
-private fun DotWave(modifier: Modifier) {
-    val heights = listOf(2, 4, 6, 3, 7, 5, 2, 6, 4, 3)
-    Canvas(modifier) {
-        val unit = minOf(size.width / 100f, size.height / 70f)
-        val left = (size.width - 100 * unit) / 2
-        val top = (size.height - 70 * unit) / 2
-        heights.forEachIndexed { x, h ->
-            for (y in 0 until 7) {
-                val on = kotlin.math.abs(y - 3) < h / 2f + 0.01f
-                drawCircle(Ink.copy(alpha = if (on) 1f else 0.12f), 3.4f * unit, Offset(left + (5 + x * 10) * unit, top + (5 + y * 10) * unit))
-            }
-        }
-    }
-}
-
 @Composable
 private fun FriendTile(city: City, here: LatLng?, idea: String?, onAsk: (String) -> Unit, modifier: Modifier) {
     val rule = remember(city, here) { city.suggestion(LocalTime.now().hour, here) }
     val suggestion = if (idea == null) rule else rule.copy(text = idea)
     Column(
-        modifier.panel().clickable { onAsk("${suggestion.text} Tell me more: how do I get there and what should I know?") }.padding(16.dp),
+        modifier.panel().clickable(onClickLabel = "Ask Cepp how") { onAsk("${suggestion.text} Tell me more: how do I get there and what should I know?") }.padding(12.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Label("Idea · ${suggestion.label}", 9.sp, modifier = Modifier.weight(1f))
-            DotWave(Modifier.size(28.dp, 16.dp))
-        }
+        Label(suggestion.label, 9.sp)
+        // looks like a message waiting to be sent
         Text(
-            suggestion.text,
-            Modifier.weight(1f, fill = false), // large font: cut the text, not the row under it
-            fontFamily = InstrumentSerif,
-            fontSize = 19.sp,
-            lineHeight = 22.sp,
+            "“${suggestion.text}”",
+            Modifier.weight(1f, fill = false) // large font: cut the text, not the row under it
+                .padding(vertical = 6.dp)
+                .background(Ink, RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp))
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            color = Color.White,
+            fontSize = 14.sp,
+            lineHeight = 18.sp,
             maxLines = 5,
             overflow = TextOverflow.Ellipsis,
         )
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(7.dp).background(LedOff, CircleShape))
-            Label("Ask Cepp how", 8.sp, modifier = Modifier.padding(start = 6.dp).weight(1f))
-            Icon(painterResource(R.drawable.ic_arrow_up_right), null, Modifier.size(16.dp), tint = Ink)
+            Label("Ask Cepp how", 8.sp, modifier = Modifier.weight(1f))
+            Box(Modifier.size(28.dp).background(Red, CircleShape), Alignment.Center) {
+                Icon(painterResource(R.drawable.ic_arrow_up), null, Modifier.size(16.dp), tint = Color.White)
+            }
         }
     }
 }
 
 @Composable
-private fun NearestTile(city: City, here: LatLng?, onAsk: (String) -> Unit, modifier: Modifier) {
-    // No fix yet: no distance and no direction, and the photo is the place closest to the city centre
+private fun NearestTile(city: City, here: LatLng?, onGo: (Place) -> Unit, modifier: Modifier) {
+    // No fix yet: no distance, and the photo is the place closest to the city centre
     val place = remember(city, here) { city.places.minBy { distanceKm(here ?: city.center, it.coords) } }
-    val bearing = here?.let { bearingDeg(it, place.coords) }
-    Box(modifier.clip(RoundedCornerShape(PanelRadius)).background(Ink).clickable { onAsk("Tell me the story of ${place.name} (${place.localName}) and what I should watch out for on-site.") }) {
+    Box(modifier.clip(RoundedCornerShape(PanelRadius)).background(Ink).clickable(onClickLabel = "Show on map") { onGo(place) }) {
         place.image?.let { AssetImage(it, Modifier.fillMaxSize()) }
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.3f), Color.Black.copy(alpha = 0.45f), Color.Black.copy(alpha = 0.9f))),
-            ),
-        )
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.3f), 0.4f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.9f))))
         Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Label("Nearest", 9.sp, Color.White.copy(alpha = 0.8f))
-            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                val dial = minOf(maxWidth, maxHeight) * 0.62f
-                Box(Modifier.size(dial).background(Color.Black.copy(alpha = 0.2f), CircleShape).border(1.dp, Color.White.copy(alpha = 0.4f), CircleShape))
-                val ring = dial * 0.6f
-                listOf("N" to (0.dp to -ring), "E" to (ring to 0.dp), "S" to (0.dp to ring), "W" to (-ring to 0.dp)).forEach { (d, o) ->
-                    Label(d, 8.sp, Color.White.copy(alpha = 0.75f), Modifier.offset(o.first, o.second))
-                }
-                Icon(
-                    painterResource(R.drawable.ic_arrow_up),
-                    bearing?.let { "Direction: ${compassWord(it)}" } ?: "No location yet",
-                    Modifier.size(dial * 0.55f).rotate(bearing?.toFloat() ?: 0f),
-                    tint = if (bearing == null) Color.White.copy(alpha = 0.3f) else Red,
-                )
-            }
             Column {
                 Text(
-                    if (here == null) "-- km" else "${formatKm(distanceKm(here, place.coords))} ${compassShort(bearing!!)}",
+                    here?.let { "${formatKm(distanceKm(it, place.coords))} ${compassShort(bearingDeg(it, place.coords))}" } ?: "-- km",
                     fontFamily = Doto, fontWeight = FontWeight.Black, fontSize = 20.sp, color = OnInk, maxLines = 1,
                 )
-                Text(place.name, color = OnInk, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Go to: ${place.name}", color = OnInk, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -254,15 +239,7 @@ private fun NearestTile(city: City, here: LatLng?, onAsk: (String) -> Unit, modi
 private fun RoutesTile(city: City, onRoute: (Route?) -> Unit, modifier: Modifier) {
     val cover = city.cover
     val routes = remember(city) { city.routes() }
-    Column(modifier.panel().padding(start = 12.dp, bottom = 12.dp)) {
-        Row(Modifier.fillMaxWidth().height(34.dp).padding(start = 4.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Label("Popular routes", 8.sp)
-            Spacer(Modifier.weight(1f))
-            // null route: the map with every place
-            Box(Modifier.fillMaxHeight().clickable(onClickLabel = "All places on the map", role = Role.Button) { onRoute(null) }, Alignment.Center) {
-                Label("Explore all →", 8.sp, Red, bold = true)
-            }
-        }
+    Column(modifier.panel().padding(start = 12.dp, top = 8.dp, bottom = 8.dp)) {
         // runs to the card's right edge and fades there, so it reads as a sideways list
         val list = rememberLazyListState()
         Box {
@@ -296,7 +273,6 @@ private fun RoutesTile(city: City, onRoute: (Route?) -> Unit, modifier: Modifier
 
 @Composable
 private fun TripTile(vm: CeppViewModel, onOpen: (String) -> Unit, modifier: Modifier) {
-    val title = vm.list.title
     val entries = vm.city.tripItems(vm.list)
     val done = entries.count { it.key in vm.done }
     Column(
@@ -304,14 +280,13 @@ private fun TripTile(vm: CeppViewModel, onOpen: (String) -> Unit, modifier: Modi
         verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("$title checklist", Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(entries.find { it.key !in vm.done }?.let { "Next · ${it.title}" } ?: "All done", Modifier.weight(1f).padding(end = 8.dp), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("$done", fontFamily = Doto, fontWeight = FontWeight.Black, fontSize = 15.sp)
             Text("/${entries.size}", fontFamily = Doto, fontWeight = FontWeight.Black, fontSize = 15.sp, color = Muted)
         }
         Row(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             entries.indices.forEach { Box(Modifier.weight(1f).fillMaxHeight().background(if (it < done) Red else Rule)) }
         }
-        Text(entries.find { it.key !in vm.done }?.let { "Next · ${it.title}" } ?: "All done", fontSize = 11.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

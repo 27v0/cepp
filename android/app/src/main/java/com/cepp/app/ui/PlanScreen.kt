@@ -63,7 +63,7 @@ fun PlanScreen(vm: CeppViewModel, onClose: () -> Unit, onMap: (MapRoute) -> Unit
 
         if (!done) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                Text(questions[step], fontFamily = InstrumentSerif, fontSize = 40.sp, lineHeight = 43.sp, modifier = Modifier.padding(top = 24.dp, bottom = 24.dp))
+                Text(questions[step], fontWeight = FontWeight.SemiBold, fontSize = 34.sp, lineHeight = 37.sp, modifier = Modifier.padding(top = 24.dp, bottom = 24.dp))
                 when (step) {
                     0 -> lengths.forEach { o -> Answer(o.title, o.note, hours == o.value) { hours = o.value; step++ } }
                     1 -> starts.forEach { o -> Answer(o.title, o.note, startHour == o.value) { startHour = o.value; step++ } }
@@ -83,7 +83,7 @@ fun PlanScreen(vm: CeppViewModel, onClose: () -> Unit, onMap: (MapRoute) -> Unit
                 vm.city.dayRoute(DayPrefs(hours, startHour, liked, easy), vm.here, vm.legs)
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                Text("Your day", fontFamily = InstrumentSerif, fontSize = 40.sp, modifier = Modifier.padding(top = 16.dp))
+                Text("Your day", fontWeight = FontWeight.SemiBold, fontSize = 34.sp, modifier = Modifier.padding(top = 16.dp))
                 if (stops.isEmpty()) {
                     Text("Nothing fits those answers. Try more time.", color = Muted, fontSize = 15.sp)
                 } else {

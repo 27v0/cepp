@@ -1,5 +1,11 @@
 package com.cepp.app.ui
 
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.Canvas
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.speech.RecognizerIntent
@@ -100,6 +106,7 @@ fun TalkScreen(vm: CeppViewModel) {
                     onReplay = { speak(it, Locale.US) },
                     onSubmit = { submit(it, true) },
                     Modifier.weight(1f).padding(bottom = dockBottomPadding() + 60.dp), // clear of the dock
+                    idle = { FaceToFace() },
                 )
             }
 
@@ -155,7 +162,9 @@ private fun Half(
     onReplay: (String) -> Unit,
     onSubmit: (String) -> Unit,
     modifier: Modifier,
+    idle: (@Composable () -> Unit)? = null,
 ) {
+    val focus = LocalFocusManager.current
     val context = LocalContext.current
     var typed by rememberSaveable { mutableStateOf("") }
     val listen = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -163,6 +172,10 @@ private fun Half(
             typed = it
             onSubmit(it)
         }
+    }
+    val send = {
+        focus.clearFocus()
+        onSubmit(typed)
     }
     Column(modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.SpaceBetween) {
         Label(language, 10.sp)
@@ -175,7 +188,8 @@ private fun Half(
                         Text("[${heard.phonetic}]", fontFamily = SpaceMono, fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 4.dp))
                     }
                 }
-                else -> Text(hint, fontFamily = InstrumentSerif, fontSize = 26.sp, lineHeight = 30.sp, color = Muted)
+                idle != null -> idle()
+                else -> Text(hint, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 26.sp, color = Muted)
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -200,7 +214,7 @@ private fun Half(
                 singleLine = true,
                 textStyle = LocalTextStyle.current.copy(fontSize = 14.sp, color = Ink),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { onSubmit(typed) }),
+                keyboardActions = KeyboardActions(onSend = { send() }),
                 modifier = Modifier.weight(1f),
                 decorationBox = { field ->
                     Box(Modifier.height(48.dp).background(Paper, CircleShape).padding(horizontal = 16.dp), Alignment.CenterStart) {
@@ -209,7 +223,35 @@ private fun Half(
                     }
                 },
             )
-            RoundButton(R.drawable.ic_send, "Translate", border = Ink) { onSubmit(typed) }
+            RoundButton(R.drawable.ic_send, "Translate", border = Ink) { send() }
         }
+    }
+}
+
+/** The whole idea in one picture: two people, one phone between them. */
+@Composable
+private fun FaceToFace() {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Canvas(Modifier.size(220.dp, 92.dp)) {
+            val u = size.width / 220f
+            fun person(x: Float, color: Color) {
+                drawCircle(color, 15 * u, Offset(x * u, 28 * u))
+                drawArc(color, 180f, 180f, true, Offset((x - 27) * u, 50 * u), Size(54 * u, 60 * u))
+            }
+            fun bubble(x: Float, color: Color) {
+                drawRoundRect(color, Offset(x * u, 4 * u), Size(32 * u, 20 * u), CornerRadius(10 * u))
+                repeat(3) { drawCircle(Color.White, 2 * u, Offset((x + 9 + it * 7) * u, 14 * u)) }
+            }
+            person(30f, Ink)
+            person(190f, Red)
+            bubble(48f, Ink)
+            bubble(140f, Red)
+            // the phone, half for each
+            drawRoundRect(Ink, Offset(95 * u, 32 * u), Size(30 * u, 56 * u), CornerRadius(7 * u))
+            drawRect(Red, Offset(98 * u, 37 * u), Size(24 * u, 22 * u))
+            drawRect(Color.White, Offset(98 * u, 61 * u), Size(24 * u, 22 * u))
+        }
+        Text("Put the phone between you", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+        Text("Each of you taps the mic on your own half.", fontSize = 13.sp, color = Muted)
     }
 }

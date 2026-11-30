@@ -16,8 +16,8 @@ import androidx.compose.ui.unit.em
 import com.cepp.app.R
 
 // Mapped from the CSS variables in web/src/index.css
-val Paper = Color(0xFFE6E4DE)
-val Card = Color(0xFFF7F6F2)
+val Paper = Color(0xFFF3F2EF)
+val Card = Color(0xFFFDFDFC)
 val Ink = Color(0xFF111111)
 val OnInk = Color(0xFFF2F1EC)
 val Muted = Color(0xFF6B6A66)
@@ -39,7 +39,6 @@ val SpaceMono = FontFamily(
     Font(R.font.space_mono_regular, FontWeight.Normal),
     Font(R.font.space_mono_bold, FontWeight.Bold),
 )
-val InstrumentSerif = FontFamily(Font(R.font.instrument_serif))
 
 val Body = TextStyle(fontFamily = InterTight, color = Ink, letterSpacing = (-0.01).em)
 

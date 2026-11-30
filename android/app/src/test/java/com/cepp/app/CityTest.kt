@@ -7,7 +7,6 @@ import com.cepp.app.data.formatKm
 import com.cepp.app.data.parseCity
 import com.cepp.app.data.routes
 import com.cepp.app.data.tripItems
-import com.cepp.app.data.turkishDirection
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -36,7 +35,6 @@ class CityTest {
     fun directionsAndDistances() {
         val centre = LatLng(38.64, 34.83)
         assertEquals("N", compassShort(bearingDeg(centre, LatLng(38.74, 34.83))))
-        assertEquals("doğusu", turkishDirection(bearingDeg(centre, LatLng(38.64, 34.93))))
         assertEquals("850 m", formatKm(0.85))
         assertEquals("6.9 km", formatKm(6.94))
     }

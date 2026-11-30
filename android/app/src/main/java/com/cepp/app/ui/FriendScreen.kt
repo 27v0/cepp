@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -54,19 +55,20 @@ private val defaultStarters = listOf(
     "Is Derinkuyu worth it with kids?",
 )
 
-/** Full-screen chat: no dock, only the composer. */
+/** The chat: composer above the dock. */
 @Composable
 fun FriendScreen(vm: CeppViewModel, onClose: () -> Unit, onPlanDay: () -> Unit, onShowOnMap: (MapRoute) -> Unit) {
     val listState = rememberLazyListState()
     val fresh = vm.messages.isEmpty() || vm.starters != null
-    LaunchedEffect(vm.messages.size, vm.thinking) {
-        val count = vm.messages.size + if (vm.thinking) 1 else 0
-        if (count > 0) listState.animateScrollToItem(count - 1)
-    }
+    // The answer being waited for or revealed
+    val writing = vm.thinking && vm.messages.lastOrNull()?.fromUser == false
+    // bottom-anchored list: the growing answer stays in view; a new message jumps back down
+    LaunchedEffect(vm.messages.size) { listState.scrollToItem(0) }
+    val keyboard = WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
     Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(horizontal = 16.dp)) {
         Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            RoundButton(R.drawable.ic_close, "Close chat", onClick = onClose)
+            RoundButton(R.drawable.ic_close, "Close chat", Modifier.background(Color.White, CircleShape), onClick = onClose)
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("Cepp in ${vm.city.name}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 val last = vm.messages.lastOrNull { !it.fromUser }?.origin
@@ -74,7 +76,7 @@ fun FriendScreen(vm: CeppViewModel, onClose: () -> Unit, onPlanDay: () -> Unit, 
                 OriginMeta(last ?: if (device?.startsWith("On-device") == true) Origin.ON_DEVICE else Origin.CLOUD, last?.label ?: device ?: "Cloud")
             }
             if (vm.messages.isEmpty()) Spacer(Modifier.size(44.dp))
-            else RoundButton(R.drawable.ic_square_pen, "New conversation", onClick = vm::newChat)
+            else RoundButton(R.drawable.ic_square_pen, "New conversation", Modifier.background(Color.White, CircleShape), onClick = vm::newChat)
         }
 
         if (fresh) {
@@ -103,14 +105,15 @@ fun FriendScreen(vm: CeppViewModel, onClose: () -> Unit, onPlanDay: () -> Unit, 
             LazyColumn(
                 Modifier.weight(1f).fillMaxWidth(),
                 state = listState,
-                verticalArrangement = Arrangement.spacedBy(24.dp),
+                reverseLayout = true,
+                verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.Bottom),
                 contentPadding = PaddingValues(vertical = 12.dp),
             ) {
-                items(vm.messages) { message ->
-                    val stops = if (message.fromUser) emptyList() else remember(message, vm.city) { vm.city.placesIn(message.text) }
+                if (vm.thinking && !writing) item { Label("Thinking about ${vm.city.name}…", 10.sp) }
+                items(vm.messages.asReversed()) { message ->
+                    val stops = if (message.origin == null) emptyList() else remember(message, vm.city) { vm.city.placesIn(message.text) }
                     Bubble(message, stops.size) { onShowOnMap(MapRoute(if (stops.size > 1) "From our chat" else stops[0].name, stops)) }
                 }
-                if (vm.thinking) item { Label("Thinking about ${vm.city.name}…", 10.sp) }
             }
         }
 
@@ -128,7 +131,8 @@ fun FriendScreen(vm: CeppViewModel, onClose: () -> Unit, onPlanDay: () -> Unit, 
         val canSend = vm.draft.isNotBlank() && !vm.thinking
         Row(
             Modifier
-                .padding(top = 8.dp, bottom = 14.dp)
+                // the dock stays on this page; the keyboard covers it
+                .padding(top = 8.dp, bottom = if (keyboard) 14.dp else 76.dp)
                 .shadow(8.dp, RoundedCornerShape(26.dp))
                 .panel(RoundedCornerShape(26.dp))
                 .padding(6.dp),
@@ -174,7 +178,7 @@ private fun PlanCard(onClick: () -> Unit) {
     ) {
         Column(Modifier.weight(1f)) {
             Label("4 quick questions · works offline", 9.sp, Color.White.copy(alpha = 0.6f))
-            Text("Plan my day", fontFamily = InstrumentSerif, fontSize = 34.sp, color = Color.White, modifier = Modifier.padding(top = 6.dp))
+            Text("Plan my day", fontWeight = FontWeight.SemiBold, fontSize = 29.sp, color = Color.White, modifier = Modifier.padding(top = 6.dp))
             Text("A route with stops, times and drives, made for you.", fontSize = 13.sp, lineHeight = 18.sp, color = Color.White.copy(alpha = 0.7f))
         }
         Box(Modifier.padding(start = 12.dp).size(48.dp).background(Red, CircleShape), Alignment.Center) {
@@ -212,7 +216,7 @@ private fun Bubble(message: Message, places: Int, onShowOnMap: () -> Unit) {
             )
         }
     } else {
-        Column {
+        Column(Modifier.fillMaxWidth().panel(RoundedCornerShape(22.dp)).padding(16.dp)) {
             if (message.deepPlan) Label("Day plan", 9.sp, Red, Modifier.padding(bottom = 8.dp))
             SelectionContainer { FormattedText(message.text) }
             if (places > 0) {

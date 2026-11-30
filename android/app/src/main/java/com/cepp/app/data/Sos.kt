@@ -1,60 +1,104 @@
 package com.cepp.app.data
 
 import java.util.Locale
+import kotlin.math.cos
+import kotlin.math.hypot
+import org.json.JSONArray
+import org.json.JSONObject
 
-// Port of web/src/services/sosDescribe.ts (without the vector-tile map lookup): code supplies every
-// hard fact, the model only phrases them, and its answer is checked against those facts.
+// What a rescuer can act on: province, district, village/neighbourhood, street, all from OpenStreetMap
+// (baked by web/scripts/sos-places.mjs). The model only writes them into a fixed sentence.
 
-class SosFacts(
-    val lines: List<String>,
-    /** Every number the model may say; anything else means it made something up. */
-    val allowedNumbers: Set<String>,
-    /** distance → the only direction stem that may follow it */
-    val dirAfter: Map<String, String>,
-    val mustMention: List<String>,
-)
+/** Lines are flat lat, lon, lat, lon… */
+class District(val name: String, val province: String, val lines: List<DoubleArray>)
+
+class SosPlace(val name: String, val kind: String, val at: LatLng)
+
+class Street(val name: String, val line: DoubleArray)
+
+class SosMap(val districts: List<District>, val places: List<SosPlace>, val streets: List<Street>)
+
+/** Slot name → value, broadest first. Only what the map actually knows. */
+class SosAddress(val slots: List<Pair<String, String>>) {
+    val sentence = "Yardıma ihtiyacım var. ${slots.joinToString(", ") { it.second }} civarındayım."
+    val english = "I need help. I am near ${slots.asReversed().joinToString(", ") { it.second }}."
+}
+
+private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
+private fun JSONArray.doubles() = DoubleArray(length()) { getDouble(it) }
+
+fun parseSosMap(json: String): SosMap {
+    val root = JSONObject(json)
+    return SosMap(
+        root.getJSONArray("districts").objects().map { d ->
+            val lines = d.getJSONArray("lines")
+            District(d.getString("name"), d.getString("province"), (0 until lines.length()).map { lines.getJSONArray(it).doubles() })
+        },
+        root.getJSONArray("places").objects().map { p ->
+            val at = p.getJSONArray("at")
+            SosPlace(p.getString("name"), p.getString("kind"), LatLng(at.getDouble(0), at.getDouble(1)))
+        },
+        root.getJSONArray("streets").objects().map { Street(it.getString("name"), it.getJSONArray("line").doubles()) },
+    )
+}
+
+/** Ray casting over the loose outline segments; their order does not matter. */
+private fun District.contains(at: LatLng): Boolean {
+    var inside = false
+    for (l in lines) for (i in 0 until l.size - 2 step 2) {
+        val (y1, x1, y2, x2) = listOf(l[i], l[i + 1], l[i + 2], l[i + 3])
+        if ((y1 > at.lat) != (y2 > at.lat) && at.lng < x1 + (at.lat - y1) / (y2 - y1) * (x2 - x1)) inside = !inside
+    }
+    return inside
+}
+
+private fun metersToLine(at: LatLng, line: DoubleArray): Double {
+    val kx = 111_320 * cos(Math.toRadians(at.lat))
+    val ky = 110_540.0
+    var best = Double.MAX_VALUE
+    for (i in 0 until line.size - 2 step 2) {
+        val ax = (line[i + 1] - at.lng) * kx
+        val ay = (line[i] - at.lat) * ky
+        val dx = (line[i + 3] - at.lng) * kx - ax
+        val dy = (line[i + 2] - at.lat) * ky - ay
+        val len = dx * dx + dy * dy
+        val t = if (len == 0.0) 0.0 else (-(ax * dx + ay * dy) / len).coerceIn(0.0, 1.0)
+        best = minOf(best, hypot(ax + t * dx, ay + t * dy))
+    }
+    return best
+}
+
+private val villages = setOf("town", "village", "hamlet")
+
+/** Null outside the mapped districts: then only the GPS position is shown. */
+fun SosMap.address(at: LatLng, accuracyM: Float): SosAddress? {
+    val district = districts.find { it.contains(at) } ?: return null
+    fun nearest(withinKm: Double, wanted: (String) -> Boolean) = places
+        .filter { wanted(it.kind) && distanceKm(it.at, at) < withinKm && district.contains(it.at) }
+        .minByOrNull { distanceKm(it.at, at) }?.name
+    val districtName = district.name.removePrefix("${district.province} ")
+    val village = nearest(2.5) { it in villages }?.takeIf { it != districtName }
+    val quarter = nearest(0.6) { it !in villages }?.let { if ("Mahalle" in it) it else "$it Mahallesi" }
+    // a poor fix would name the wrong street
+    val street = if (accuracyM > 100) null else streets
+        .map { it.name to metersToLine(at, it.line) }
+        .minByOrNull { it.second }?.takeIf { it.second < 80 }?.first
+    return SosAddress(
+        listOfNotNull(
+            "il" to district.province,
+            "ilçe" to districtName,
+            village?.let { "köy" to it },
+            quarter?.let { "mahalle" to it },
+            street?.let { "sokak" to it },
+        ),
+    )
+}
 
 private val tr = Locale.forLanguageTag("tr-TR")
+private fun plain(text: String) = Regex("[\\p{L}\\p{N}]+").findAll(text.lowercase(tr)).joinToString(" ") { it.value }
 
-// Longest first, so "kuzeydoğusu" isn't read as "kuzey".
-private val stems = listOf("kuzeydoğu", "kuzeybatı", "güneydoğu", "güneybatı", "kuzey", "güney", "doğu", "batı")
-private fun stemOf(word: String) = stems.find { word.lowercase(tr).startsWith(it) }
-
-/** "güneybatısı" → "güneybatısındayım": a ready phrase, so the model never flips the point of view. */
-private fun iAmAt(dir: String) = dir + if (Regex("[eiöü][^aeıioöuü]*$").containsMatchIn(dir)) "ndeyim" else "ndayım"
-
-/** "Uçhisar Kalesi" → "Uçhisar Kalesi’nin": the case ending Turkish needs before "5,9 km batısındayım". */
-fun genitive(name: String): String {
-    val vowel = when (name.lowercase(tr).lastOrNull { it in VOWELS }) { 'a', 'ı' -> "ı"; 'o', 'u' -> "u"; 'ö', 'ü' -> "ü"; else -> "i" }
-    val buffer = if (name.lowercase(tr).last() in VOWELS) "n" else ""
-    return "$name’$buffer${vowel}n"
-}
-
-private fun trDistance(km: Double) =
-    if (km < 1) "${maxOf(10, Math.round(km * 100) * 10)} m" else String.format(Locale.US, "%.1f km", km).replace('.', ',')
-
-private val number = Regex("\\d+(?:,\\d+)?")
-
-fun sosFacts(city: City, at: LatLng, accuracyM: Float): SosFacts {
-    val allowed = mutableSetOf("112")
-    val dirAfter = mutableMapOf<String, String>()
-    fun keep(s: String) = s.also { number.findAll(s).forEach { allowed.add(it.value) } }
-    // One landmark only: a call for help has to be short enough to read out in one breath.
-    val near = city.places.minBy { distanceKm(it.coords, at) }
-    val dist = keep(trDistance(distanceKm(near.coords, at)))
-    val dir = turkishDirection(bearingDeg(near.coords, at))
-    dirAfter[dist.substringBefore(' ')] = stemOf(dir)!!
-    val name = near.localName.substringBefore(" (")
-    val line = "PLACE: say exactly \"${genitive(name)} $dist ${iAmAt(dir)}\"."
-    return SosFacts(listOf(line), allowed, dirAfter, listOf(name))
-}
-
-/** The no-AI call for help, in Turkish: "I need help. I am near X, 1,4 km east of it." */
-fun turkishHelp(landmark: String, km: Double, bearing: Double): String {
-    val dir = turkishDirection(bearing)
-    val of = dir + if (Regex("[eiöü][^aeıioöuü]*$").containsMatchIn(dir)) "nde" else "nda"
-    return "Yardıma ihtiyacım var. $landmark yakınındayım, ${trDistance(km)} $of."
-}
+/** Anything but the template with the map's values (punctuation and case aside) is rejected. */
+fun checkSentence(text: String, address: SosAddress) = plain(text) == plain(address.sentence)
 
 private val units = listOf("", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz")
 private val tens = listOf("", "on", "yirmi", "otuz", "kırk", "elli", "altmış", "yetmiş", "seksen", "doksan")
@@ -88,23 +132,4 @@ fun pronounce(turkish: String): String {
             word.substring(from, to).map { sounds[it] ?: it.toString() }.joinToString("")
         }.joinToString("-")
     }
-}
-
-/** Rejects a number not in the facts, a direction on the wrong distance, or no nearest place. */
-fun checkDescription(text: String, facts: SosFacts): Boolean {
-    if (!Regex("\\d+(?:[.,]\\d+)?").findAll(text).all { it.value.replace('.', ',') in facts.allowedNumbers }) return false
-    val dirWords = Regex("\\p{L}+").findAll(text).count { stemOf(it.value) != null }
-    var checked = 0
-    for (m in Regex("(\\d+(?:[.,]\\d+)?)\\s*(?:m|km|metre|kilometre)\\s+(\\p{L}+)").findAll(text)) {
-        val stem = stemOf(m.groupValues[2]) ?: continue
-        if (facts.dirAfter[m.groupValues[1].replace('.', ',')] != stem) return false
-        checked++
-    }
-    // numbers spelled out ("kırk metre") would slip past the digit check
-    val spelled = "iki|üç|dört|beş|yedi|sekiz|dokuz|yirmi|otuz|kırk|elli|altmış|yetmiş|seksen|doksan|yüz|bin|two|three|four|five|ten|twenty|thirty|forty|fifty|hundred"
-    if (Regex("(?<!\\p{L})($spelled)(?!\\p{L})").containsMatchIn(text.lowercase(tr))) return false
-    if (Regex("(?<!\\p{L})(the|and|with|of|is|am|on|road|near|I)(?!\\p{L})").containsMatchIn(text)) return false
-    if (dirWords != checked) return false // a direction with no distance in front can't be verified
-    val low = text.lowercase(tr)
-    return facts.mustMention.all { it.lowercase(tr).substringBefore(' ') in low }
 }

@@ -137,7 +137,7 @@ private fun renderCard(context: Context, city: City, wrap: Wrap, legs: Map<Strin
     val faint = 0x99F2F1EC.toInt()
     text("${city.name.uppercase()} · WRAPPED ${LocalDate.now().year}", 80f, 120f, 30f, R.font.space_mono_bold, 0xFF111111.toInt())
     text(wrap.persona, 80f, 900f, 120f, R.font.inter_tight)
-    text(wrap.line, 80f, 975f, 48f, R.font.instrument_serif, 0xBFF2F1EC.toInt())
+    text(wrap.line, 80f, 975f, 48f, R.font.inter_tight, 0xBFF2F1EC.toInt())
     listOf(
         "${wrap.places.size}" to "PLACES",
         "${wrap.acts.size}" to "EXPERIENCES",
@@ -188,7 +188,7 @@ fun Wrapped(vm: CeppViewModel, items: List<TripItem>, onClose: () -> Unit) {
                 when (step) {
                     0 -> {
                         Label("${city.name} · ${LocalDate.now().year}", 11.sp, soft)
-                        Text("Your trip,\nwrapped.", color = Color.White, fontFamily = InstrumentSerif, fontSize = 64.sp, lineHeight = 62.sp)
+                        Text("Your trip,\nwrapped.", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 54.sp, lineHeight = 53.sp)
                     }
                     1 -> {
                         Text("${wrap.places.size}", color = Red, fontFamily = Doto, fontWeight = FontWeight.Black, fontSize = 140.sp)
@@ -208,7 +208,7 @@ fun Wrapped(vm: CeppViewModel, items: List<TripItem>, onClose: () -> Unit) {
                     4 -> {
                         Label("Your travel type", 11.sp, soft)
                         Text(wrap.persona, color = Color.White, fontSize = 52.sp, lineHeight = 54.sp, fontWeight = FontWeight.SemiBold)
-                        Text(wrap.line, color = Color.White.copy(alpha = 0.8f), fontFamily = InstrumentSerif, fontSize = 30.sp, lineHeight = 33.sp, modifier = Modifier.padding(top = 16.dp))
+                        Text(wrap.line, color = Color.White.copy(alpha = 0.8f), fontWeight = FontWeight.SemiBold, fontSize = 26.sp, lineHeight = 28.sp, modifier = Modifier.padding(top = 16.dp))
                     }
                     else -> {
                         val card = remember { renderCard(context, city, wrap, vm.legs) }

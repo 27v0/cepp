@@ -39,8 +39,6 @@ data class LocalSection(val title: String, val items: List<LocalItem>)
 
 data class Stand(val name: String, val coords: LatLng, val phone: String?)
 
-data class Town(val name: String, val coords: LatLng)
-
 data class HelpPlace(val kind: String, val name: String, val coords: LatLng, val phone: String?, val er: Boolean)
 
 data class CityList(val id: String, val title: String, val ids: List<String>, val blurb: String = "")
@@ -64,7 +62,6 @@ data class City(
     val currency: String = "",
     val cover: String = "images/cappadocia-cover.jpg",
     val mapFile: String? = null,
-    val towns: List<Town> = emptyList(),
 )
 
 private fun bullets(section: String?) =
@@ -157,10 +154,6 @@ fun parseCity(markdown: String): City {
             val m = Regex("^(.+?):\\s*(-?[\\d.]+),\\s*(-?[\\d.]+)(?:\\s*·\\s*(.+))?$").find(b) ?: return@mapNotNull null
             Stand(m.groupValues[1], LatLng(m.groupValues[2].toDouble(), m.groupValues[3].toDouble()), m.groupValues[4].ifEmpty { null })
         },
-        towns = bullets(sections["Towns"]).mapNotNull { b ->
-            val m = Regex("^(.+?):\\s*(-?[\\d.]+),\\s*(-?[\\d.]+)$").find(b) ?: return@mapNotNull null
-            Town(m.groupValues[1], LatLng(m.groupValues[2].toDouble(), m.groupValues[3].toDouble()))
-        },
         help = bullets(sections["Help nearby"]).mapNotNull { b ->
             val m = Regex("^(hospital|clinic|police|pharmacy)\\s*\\|\\s*(.+?):\\s*(-?[\\d.]+),\\s*(-?[\\d.]+)(.*)$").find(b)
                 ?: return@mapNotNull null
@@ -197,7 +190,6 @@ fun bearingDeg(from: LatLng, to: LatLng): Double {
 private fun octant(deg: Double) = Math.round(deg / 45).toInt() % 8
 fun compassShort(deg: Double) = listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")[octant(deg)]
 fun compassWord(deg: Double) = listOf("north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west")[octant(deg)]
-fun turkishDirection(deg: Double) = listOf("kuzeyi", "kuzeydoğusu", "doğusu", "güneydoğusu", "güneyi", "güneybatısı", "batısı", "kuzeybatısı")[octant(deg)]
 
 fun formatKm(km: Double): String = when {
     km < 1 -> "${Math.round(km * 1000)} m"
@@ -265,10 +257,6 @@ fun City.suggestion(hour: Int, here: LatLng? = null): Suggestion {
     }.orEmpty()
     return Suggestion(label, "${pick.title}$where.")
 }
-
-/** "Göreme / Nevşehir": the closest village, only if it is close enough to help a rescuer. */
-fun City.areaName(at: LatLng): String? =
-    towns.minByOrNull { distanceKm(it.coords, at) }?.takeIf { distanceKm(it.coords, at) < 10 }?.name
 
 /**
  * Lines of the trip's star: points ordered around their centre, each joined to the one almost opposite.

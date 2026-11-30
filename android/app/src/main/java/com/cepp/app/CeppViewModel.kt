@@ -30,7 +30,10 @@ import com.cepp.app.ai.askFriend
 import com.cepp.app.ai.Translation
 import com.cepp.app.ai.prepareOnDevice
 import com.cepp.app.ai.translate
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 data class Message(
@@ -119,7 +122,16 @@ class CeppViewModel(app: Application) : AndroidViewModel(app) {
         job = viewModelScope.launch {
             val start = System.currentTimeMillis()
             val answer = askFriend(city, text, history, deepPlan, extra)
-            messages.add(Message(false, answer.text, answer.origin, (System.currentTimeMillis() - start) / 1000f, deepPlan))
+            val full = Message(false, answer.text, answer.origin, (System.currentTimeMillis() - start) / 1000f, deepPlan)
+            // reveal word by word (about 2 s at most); origin and map button arrive with the last one
+            val words = Regex("\\S+\\s*").findAll(full.text).map { it.range.last + 1 }.toList()
+            messages.add(full.copy(text = "", origin = null))
+            val step = maxOf(1, words.size / 60)
+            for (i in step - 1 until words.size step step) {
+                messages[messages.lastIndex] = full.copy(text = full.text.take(words[i]), origin = null)
+                delay(33)
+            }
+            messages[messages.lastIndex] = full
             thinking = false
         }
     }
@@ -248,21 +260,30 @@ class CeppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    // SOS: one AI description per opening, checked against the facts
+    // SOS: one AI-written sentence per opening, accepted only if it matches the map's values
     var sosLine by mutableStateOf<Pair<String, Origin>?>(null)
+        private set
+    var sosAddress by mutableStateOf<SosAddress?>(null)
         private set
     var sosWriting by mutableStateOf(false)
         private set
     private var sosJob: Job? = null
+    private val sosMap by lazy { parseSosMap(getApplication<Application>().assets.open("map/cappadocia.sos.json").bufferedReader().use { it.readText() }) }
 
     fun describeSos() {
-        val at = here ?: return
-        val facts = sosFacts(city, at, accuracy)
         sosJob?.cancel()
         sosLine = null
+        sosAddress = null
+        sosWriting = false
+        val at = here ?: return
+        // the call for help is Turkish and the baked map covers Cappadocia only
+        if (city.localLanguage != "Turkish") return
+        val fix = accuracy
         sosWriting = true
         sosJob = viewModelScope.launch {
-            sosLine = describeLocation(city, facts)
+            val address = withContext(Dispatchers.Default) { sosMap.address(at, fix) }
+            sosAddress = address
+            sosLine = address?.let { describeLocation(it) }
             sosWriting = false
         }
     }

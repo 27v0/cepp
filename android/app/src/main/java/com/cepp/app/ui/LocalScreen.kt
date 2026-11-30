@@ -76,7 +76,7 @@ fun LocalScreen(vm: CeppViewModel, onSos: () -> Unit) {
             .padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 100.dp + dockBottomPadding()),
     ) {
         Label(city.name, 10.sp)
-        Text("Like a local", fontFamily = InstrumentSerif, fontSize = 40.sp)
+        Text("Like a local", fontWeight = FontWeight.SemiBold, fontSize = 34.sp)
 
         val forecast = remember(vm.forecast) { vm.forecast?.let { parseForecast(it.body) } }
         val rates = remember(vm.rates) { vm.rates?.let { parseRates(it.body) }.orEmpty() }

@@ -3,8 +3,8 @@ package com.cepp.app.ai
 import android.util.Log
 import com.cepp.app.data.City
 import com.cepp.app.data.LatLng
-import com.cepp.app.data.SosFacts
-import com.cepp.app.data.checkDescription
+import com.cepp.app.data.SosAddress
+import com.cepp.app.data.checkSentence
 import java.util.Locale
 import com.cepp.app.data.center
 import com.cepp.app.data.distanceKm
@@ -50,9 +50,9 @@ fun City.prompt(question: String, history: List<Pair<Boolean, String>>, deepPlan
     val q = question.lowercase()
     val spots = relevant(question).take(if (deepPlan) 4 else 2).joinToString("\n") { (p, _) ->
         if (deepPlan) {
-            "- ${p.name} (${p.localName}, ${p.category}, signal: ${p.signal}, duration: ${p.duration}): ${p.summary} History: ${p.history} Tips: ${p.tip}"
+            "- ${p.name} (${p.localName}, ${p.category}, signal: ${p.signal}, visit time once there (not travel time): ${p.duration}): ${p.summary} History: ${p.history} Tips: ${p.tip}"
         } else {
-            "- ${p.name} (${p.signal}, ${p.duration}): ${p.summary} ${p.tip}"
+            "- ${p.name} (signal: ${p.signal}, visit time once there, not travel time: ${p.duration}): ${p.summary} ${p.tip}"
         }
     }
     val knowHow = local
@@ -260,30 +260,29 @@ suspend fun pickPlaces(city: City, request: String, here: LatLng?): PlacePick {
 }
 
 /**
- * Turns the SOS facts into a sentence an operator understands. On-device when Nano exists, so the
- * location never leaves the phone; cloud lite otherwise. Null keeps the template sentences.
+ * Has the model write the call for help into the fixed template: Nano when the phone has it, so the
+ * location never leaves it; cloud lite otherwise. Null (offline, or rejected) shows only the GPS position.
  */
 @OptIn(PublicPreviewAPI::class)
-suspend fun describeLocation(city: City, facts: SosFacts): Pair<String, Origin>? {
-    // the direction and spelled-number checks only know Turkish so far
-    if (city.localLanguage != "Turkish") return null
-    val prompt = "A tourist in ${city.name} is calling the 112 emergency operator. Write what they read out, in plain Turkish, first person, one short sentence after the opening.\n" +
-        "Start with exactly \"Yardıma ihtiyacım var.\" Then the PLACE with its \"say exactly\" phrase word for word. No scenery, no greeting, no GPS coordinates.\n" +
-        "Use ONLY the facts below. Do not add any number, name, direction or detail that is not in them. Write every number as digits, exactly as given.\n\n" +
-        facts.lines.joinToString("\n")
+suspend fun describeLocation(address: SosAddress): Pair<String, Origin>? {
+    val template = "Yardıma ihtiyacım var. ${address.slots.joinToString(", ") { "{${it.first}}" }} civarındayım."
+    val prompt = "Fill in this Turkish sentence for a call to the 112 emergency operator.\n" +
+        "Template: $template\n" +
+        address.slots.joinToString("\n") { "{${it.first}} = ${it.second}" } +
+        "\nReply with the filled sentence only. Copy each value exactly. Add, remove or change nothing else."
     repeat(2) {
         try {
             val response = withTimeoutOrNull(12_000L) { model(deepPlan = false).generateContent(prompt) } ?: return null
             val text = response.text?.trim()?.trim('"', '“', '”').orEmpty()
-            if (text.isNotEmpty() && checkDescription(text, facts)) {
+            if (checkSentence(text, address)) {
                 val origin = if (response.inferenceSource == InferenceSource.ON_DEVICE) Origin.ON_DEVICE else Origin.CLOUD
                 return text to origin
             }
-            Log.w("Cepp", "SOS description rejected by fact check: $text")
+            Log.w("Cepp", "SOS sentence rejected: $text")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w("Cepp", "SOS description failed", e)
+            Log.w("Cepp", "SOS sentence failed", e)
             return null
         }
     }

@@ -1,5 +1,16 @@
 package com.cepp.app.ui
 
+import com.cepp.app.R
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.rotate
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.RepeatMode
 import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
@@ -90,4 +101,14 @@ fun RoundButton(icon: Int, label: String, modifier: Modifier = Modifier, tint: C
 /** Opens the dialer with the number filled in; the traveler presses call. No permission needed. */
 fun Context.dial(number: String) {
     runCatching { startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + number.filter { it.isDigit() || it == '+' }))) }
+}
+
+/** A chevron and a word bobbing upwards: there is more below. */
+@Composable
+fun SwipeHint(text: String, color: Color, modifier: Modifier = Modifier) {
+    val lift by rememberInfiniteTransition().animateFloat(0f, -6f, infiniteRepeatable(tween(700), RepeatMode.Reverse))
+    Column(modifier.graphicsLayer { translationY = lift.dp.toPx() }, horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(painterResource(R.drawable.ic_chevron_down), null, Modifier.size(16.dp).rotate(180f), tint = color)
+        Label(text, 8.sp, color)
+    }
 }

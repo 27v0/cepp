@@ -48,7 +48,7 @@ fun CityScreen(vm: CeppViewModel, onClose: () -> Unit) {
                 )
                 Column(Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(24.dp).padding(bottom = 28.dp)) {
                     Label(country, 10.sp, Color.White.copy(alpha = 0.75f))
-                    Text(name, color = Color.White, fontFamily = InstrumentSerif, fontSize = 52.sp, lineHeight = 54.sp)
+                    Text(name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 44.sp, lineHeight = 46.sp)
                     Text(
                         city?.let { "${it.places.size} places" + if (it.mapFile in maps) " · offline map" else "" } ?: "Cepp is still packing for this one.",
                         color = Color.White.copy(alpha = 0.8f), fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp),

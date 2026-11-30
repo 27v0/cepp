@@ -222,17 +222,10 @@ fun CeppApp(vm: CeppViewModel) {
             composable("SOS") { SosScreen(vm, back) }
             composable("soon/{name}") { ComingNext(it.arguments?.getString("name").orEmpty(), back) }
         }
-        // Full-screen screens have no dock; between tabs it sinks away as the Cepp page slides in
-        val friend = tabs.indexOfFirst { it.route == "Friend" }
-        val resting = pager.settledPage == friend && pager.currentPage == friend && !pager.isScrollInProgress
-        if (route == HOME && !resting) {
+        // Full-screen screens have no dock
+        if (route == HOME) {
             val position = { pager.currentPage + pager.currentPageOffsetFraction }
-            Dock(
-                screen, position, onSelect = open,
-                Modifier.align(Alignment.BottomCenter).graphicsLayer {
-                    translationY = (1f - abs(position() - friend).coerceAtMost(1f)) * size.height * 1.5f
-                },
-            )
+            Dock(screen, position, onSelect = open, Modifier.align(Alignment.BottomCenter))
         }
         // Cover that follows the finger, drawn above the dock
         val first = vm.city.places.firstOrNull { it.image != null }?.image
@@ -271,7 +264,7 @@ private fun Modifier.logoPattern(): Modifier {
         while (row * dy < size.height) {
             var x = (row * dx * 0.375f) % dx - dx
             while (x < size.width) {
-                translate(x, row * dy) { with(logo) { draw(mark, alpha = 0.06f, colorFilter = tint) } }
+                translate(x, row * dy) { with(logo) { draw(mark, alpha = 0.04f, colorFilter = tint) } }
                 x += dx
             }
             row++

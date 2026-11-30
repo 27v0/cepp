@@ -147,7 +147,7 @@ private fun PlanSheet(title: String, stops: Int, onDismiss: () -> Unit, onPlan: 
     ModalBottomSheet(onDismiss, containerColor = Paper, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 20.dp)) {
             Label("Plan $title · $stops stops", 10.sp)
-            Text("How long, how fast, what do you love?", fontFamily = InstrumentSerif, fontSize = 30.sp, lineHeight = 33.sp, modifier = Modifier.padding(top = 4.dp))
+            Text("How long, how fast, what do you love?", fontWeight = FontWeight.SemiBold, fontSize = 26.sp, lineHeight = 28.sp, modifier = Modifier.padding(top = 4.dp))
             Label("Days", 9.sp, modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 (1..4).forEach { d -> Chip("$d", prefs.days == d, Modifier.weight(1f)) { prefs = prefs.copy(days = d) } }

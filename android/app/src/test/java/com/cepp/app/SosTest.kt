@@ -1,41 +1,46 @@
 package com.cepp.app
 
-import com.cepp.app.data.SosFacts
+import com.cepp.app.data.District
 import com.cepp.app.data.LatLng
-import com.cepp.app.data.checkDescription
-import com.cepp.app.data.genitive
-import com.cepp.app.data.starEdges
+import com.cepp.app.data.SosMap
+import com.cepp.app.data.SosPlace
+import com.cepp.app.data.Street
+import com.cepp.app.data.address
+import com.cepp.app.data.checkSentence
 import com.cepp.app.data.pronounce
-import com.cepp.app.data.turkishHelp
+import com.cepp.app.data.starEdges
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SosTest {
-    private val facts = SosFacts(emptyList(), setOf("112", "350", "1,2", "2,7"), mapOf("350" to "kuzey", "2,7" to "kuzeydoğu"), listOf("Paşabağ"))
+    // a square district around two villages, one street through the first
+    private val map = SosMap(
+        listOf(District("Ürgüp", "Nevşehir", listOf(doubleArrayOf(38.0, 34.0, 38.0, 35.0, 39.0, 35.0), doubleArrayOf(39.0, 35.0, 39.0, 34.0, 38.0, 34.0)))),
+        listOf(SosPlace("Mustafapaşa", "village", LatLng(38.5, 34.5)), SosPlace("Ürgüp", "town", LatLng(38.7, 34.7))),
+        listOf(Street("Atatürk Caddesi", doubleArrayOf(38.5, 34.49, 38.5, 34.51))),
+    )
+    private val sentence = "Yardıma ihtiyacım var. Nevşehir, Ürgüp, Mustafapaşa, Atatürk Caddesi civarındayım."
 
-    @Test
-    fun acceptsOnlyWhatTheFactsSay() {
-        assertTrue(checkDescription("Paşabağ’ın 350 m kuzeyindeyim, Aşk Vadisi’nin 2,7 km kuzeydoğusundayım, yoldan 1,2 km uzakta.", facts))
-        assertFalse("flipped direction", checkDescription("Paşabağ’ın 350 m kuzeyindeyim, Aşk Vadisi 2,7 km güneydoğumda.", facts))
-        assertFalse("stray direction", checkDescription("Paşabağ’ın 350 m kuzeyindeyim, batıda bir dere var.", facts))
-        assertFalse("english", checkDescription("Paşabağ’ın 350 m kuzeyindeyim. I am on the road.", facts))
-        assertFalse("bad number", checkDescription("Paşabağ’ın 400 m kuzeyindeyim.", facts))
-        assertFalse("spelled number", checkDescription("Paşabağ’ın 350 m kuzeyindeyim, yol kırk metre uzakta.", facts))
-        assertFalse("missing place", checkDescription("Göreme’nin 350 m kuzeyindeyim.", facts))
+    @Test fun namesOnlyWhatIsThere() {
+        assertEquals(sentence, map.address(LatLng(38.5002, 34.5), 10f)!!.sentence)
+        assertEquals("poor fix: no street", "I need help. I am near Mustafapaşa, Ürgüp, Nevşehir.", map.address(LatLng(38.5002, 34.5), 500f)!!.english)
+        assertEquals("district town not repeated", "Yardıma ihtiyacım var. Nevşehir, Ürgüp civarındayım.", map.address(LatLng(38.7, 34.7), 10f)!!.sentence)
+        assertNull("outside the districts", map.address(LatLng(40.0, 34.5), 10f))
     }
 
-    @Test fun genitiveEndings() {
-        assertEquals("Uçhisar Kalesi’nin", genitive("Uçhisar Kalesi"))
-        assertEquals("Mustafapaşa’nın", genitive("Mustafapaşa"))
-        assertEquals("Avanos’un", genitive("Avanos"))
-        assertEquals("Ürgüp’ün", genitive("Ürgüp"))
-        assertEquals("kah-leh-see-neen", pronounce("Kalesi’nin"))
+    @Test fun acceptsOnlyTheTemplate() {
+        val address = map.address(LatLng(38.5002, 34.5), 10f)!!
+        assertTrue(checkSentence(sentence.uppercase(java.util.Locale.forLanguageTag("tr-TR")).replace(",", ""), address))
+        assertFalse("other place", checkSentence(sentence.replace("Mustafapaşa", "Göreme"), address))
+        assertFalse("added words", checkSentence("$sentence Lütfen acele edin.", address))
+        assertFalse("dropped street", checkSentence(sentence.replace(", Atatürk Caddesi", ""), address))
+        assertFalse("empty", checkSentence("", address))
     }
 
-    @Test fun helpLineAndPronunciation() {
-        assertEquals("Yardıma ihtiyacım var. Aşk Vadisi yakınındayım, 1,4 km doğusunda.", turkishHelp("Aşk Vadisi", 1.4, 90.0))
+    @Test fun pronunciation() {
         assertEquals("yahr-duh-mah eeh-tee-yah-juhm vahr", pronounce("Yardıma ihtiyacım var"))
         assertEquals("beer veer-gewl durrt kee-loh-meht-reh", pronounce("1,4 km"))
         assertEquals("ewch yewz ehl-lee meht-reh", pronounce("350 m"))

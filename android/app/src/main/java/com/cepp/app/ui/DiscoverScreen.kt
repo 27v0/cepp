@@ -142,8 +142,8 @@ private fun Reel(place: Place, here: LatLng?, active: Boolean, last: Boolean, on
                 Pill("Take me there", Color.White, Ink, Modifier.weight(1f), onMap)
                 Pill("Ask Cepp", Color.White.copy(alpha = 0.1f), Color.White, Modifier.weight(1f), onAsk)
             }
-            Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (last) Label("↑ chat", 9.sp, Color.White.copy(alpha = 0.6f))
+            SwipeHint(if (last) "Swipe up to chat" else "Swipe for more", Color.White, Modifier.align(Alignment.CenterHorizontally).padding(top = 16.dp))
+            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(place.credit, Modifier.weight(1f).padding(start = 16.dp), fontSize = 9.sp, color = Color.White.copy(alpha = 0.55f), textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }

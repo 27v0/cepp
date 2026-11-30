@@ -52,7 +52,7 @@ fun paperGrain(): Bitmap {
     val side = 256
     val random = Random(7)
     val cells = IntArray(side / 2 * (side / 2)) {
-        val alpha = random.nextInt(22)
+        val alpha = random.nextInt(10)
         (alpha shl 24) or if (random.nextBoolean()) 0xFFFFFF else 0x000000
     }
     val pixels = IntArray(side * side) { cells[it / side / 2 * (side / 2) + it % side / 2] }

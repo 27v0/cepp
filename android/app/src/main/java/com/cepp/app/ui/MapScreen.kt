@@ -1,5 +1,6 @@
 package com.cepp.app.ui
 
+import androidx.activity.compose.BackHandler
 import android.content.Context
 import android.content.Intent
 import android.graphics.Shader
@@ -308,7 +309,7 @@ fun MapScreen(vm: CeppViewModel, onAsk: (String) -> Unit) {
                     *if (road.allRoads) emptyArray() else arrayOf(PropertyFactory.lineDasharray(arrayOf(0.5f, 2f))),
                 ),
             )
-            fit(m, road.coords, 230, 300)
+            fit(m, road.coords, 290, 300)
         } else if (stops.size == 1) {
             m.moveCamera(CameraUpdateFactory.newLatLngZoom(stops.first().coords.geo(), 13.0))
             frame++
@@ -319,6 +320,9 @@ fun MapScreen(vm: CeppViewModel, onAsk: (String) -> Unit) {
             fit(m, around.map { it.coords }, 110, 230)
         }
     }
+
+    // back peels off the list, then the route, before leaving the map
+    BackHandler(listOpen || route != null) { if (listOpen) listOpen = false else vm.mapRoute = null }
 
     Box(Modifier.fillMaxSize().background(Paper)) {
         AndroidView({ mapView }, Modifier.fillMaxSize())
@@ -363,7 +367,7 @@ fun MapScreen(vm: CeppViewModel, onAsk: (String) -> Unit) {
             } else {
                 // OpenStreetMap's licence asks for this to stay visible
                 Label("© OpenStreetMap · Protomaps", 7.sp, Muted, Modifier.align(Alignment.End))
-                CardStack(onOpen = { listOpen = true }) { PlaceCard(selected, vm.here, onAsk) }
+                CardStack(onOpen = { listOpen = true }) { PlaceCard(selected, vm.here, onAsk) { listOpen = true } }
             }
         }
     }
@@ -465,17 +469,35 @@ private fun RouteCard(route: MapRoute, road: RoadPath?, selectedId: String, onSt
                 }
             }
         }
+        val context = LocalContext.current
+        Row(
+            Modifier.padding(top = 12.dp).fillMaxWidth().height(48.dp).clip(CircleShape).background(Red)
+                .clickable(role = Role.Button) { context.directions(route.stops) },
+            Arrangement.Center,
+            Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(R.drawable.ic_navigation), null, Modifier.size(16.dp), tint = Color.White)
+            Text("Directions in Google Maps", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
+        }
     }
+}
+
+/** Hands over to Google Maps, from where the traveler stands, through every stop in order. */
+private fun Context.directions(stops: List<Place>) {
+    fun point(p: Place) = "${p.coords.lat},${p.coords.lng}"
+    val via = stops.dropLast(1).joinToString("%7C") { point(it) }
+    val url = "https://www.google.com/maps/dir/?api=1&destination=${point(stops.last())}" + if (via.isEmpty()) "" else "&waypoints=$via"
+    runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
 }
 
 private fun away(here: LatLng?, place: Place) =
     here?.let { "${formatKm(distanceKm(it, place.coords))} ${compassShort(bearingDeg(it, place.coords))}" }
 
 @Composable
-private fun PlaceCard(place: Place, here: LatLng?, onAsk: (String) -> Unit) {
+private fun PlaceCard(place: Place, here: LatLng?, onAsk: (String) -> Unit, onOpenList: () -> Unit) {
     val context = LocalContext.current
     Row(
-        Modifier.fillMaxWidth().shadow(12.dp, RoundedCornerShape(PanelRadius)).panel().padding(12.dp),
+        Modifier.fillMaxWidth().shadow(12.dp, RoundedCornerShape(PanelRadius)).panel().clickable(onClickLabel = "All places", onClick = onOpenList).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -486,8 +508,7 @@ private fun PlaceCard(place: Place, here: LatLng?, onAsk: (String) -> Unit) {
             Text(place.summary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         RoundButton(R.drawable.ic_navigation, "Directions to ${place.name}") {
-            val url = "https://www.google.com/maps/dir/?api=1&destination=${place.coords.lat},${place.coords.lng}"
-            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+            context.directions(listOf(place))
         }
         Box(
             Modifier.height(40.dp).clip(CircleShape).background(Ink)
