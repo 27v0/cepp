@@ -212,35 +212,6 @@ export async function askHybridGuide(
     }
   }
 
-  // Try direct Chrome Prompt API only if on-device model is already available (prevents hanging)
-  try {
-    const nanoStatus = await detectOnDeviceStatus();
-    const lm = (
-      globalThis as unknown as {
-        LanguageModel?: {
-          create: (
-            options?: Record<string, unknown>
-          ) => Promise<{ prompt: (input: string) => Promise<string>; destroy?: () => void }>;
-        };
-      }
-    ).LanguageModel;
-    if (lm && !options.forceCloud && nanoStatus === 'available') {
-      const session = await lm.create({
-        expectedOutputs: [{ type: 'text', languages: ['en'] }],
-      });
-      const text = await session.prompt(prompt);
-      session.destroy?.();
-      return {
-        text,
-        inferenceSource: 'on_device',
-        latencyMs: Math.round(performance.now() - start),
-        modelLabel: 'Gemini Nano (On-Device)',
-      };
-    }
-  } catch {
-    // Fall through to cached field-pack answer
-  }
-
   // No model at all: still hand back the plan skeleton we computed (road order + drive times)
   const roads = options.extraContext?.match(/ROAD DISTANCES[^\n]*\n([\s\S]*?)(\n\n|$)/)?.[1];
   return {
@@ -337,98 +308,6 @@ export async function translateWithHybridAI(
   };
 }
 
-export async function polishFieldNoteOnDevice(
-  pack: FieldPack,
-  rawNote: string,
-  landmarkName?: string,
-  simulateOffline = false
-): Promise<HybridResult> {
-  const start = performance.now();
-  const { ai } = getFirebaseServices();
-  const isOnline = !simulateOffline && navigator.onLine;
-
-  const prompt = `Clean up and summarize this quick traveler field note from ${landmarkName || pack.destination} into 2 crisp, vivid sentences for a travel journal. Keep all factual details.\n\nNote: ${rawNote}`;
-
-  if (ai) {
-    try {
-      const mode = !isOnline ? InferenceMode.ONLY_ON_DEVICE : InferenceMode.PREFER_ON_DEVICE;
-      const model = getGenerativeModel(ai, {
-        mode,
-        inCloudParams: { model: 'gemini-3.5-flash-lite' },
-      });
-      const result = await model.generateContent(prompt);
-      const origin = inferSourceFromResponse(result.response, 'on_device');
-      return {
-        text: result.response.text().trim(),
-        inferenceSource: origin,
-        latencyMs: Math.round(performance.now() - start),
-        modelLabel:
-          origin === 'on_device' ? 'Gemini Nano (On-Device)' : 'Gemini 3.5 Flash-Lite (Cloud)',
-      };
-    } catch (err) {
-      console.warn('[Cepp] Polish note fallback:', err);
-    }
-  }
-
-  return {
-    text: rawNote.trim(),
-    inferenceSource: 'local_cache',
-    latencyMs: Math.round(performance.now() - start),
-    modelLabel: 'Saved Locally',
-  };
-}
-
-export async function analyzeFieldPhotoInCloud(
-  pack: FieldPack,
-  imageDataUrl: string,
-  mimeType: string,
-  userNote: string,
-  landmarkName?: string
-): Promise<HybridResult> {
-  const start = performance.now();
-  const { ai } = getFirebaseServices();
-  if (!ai) {
-    throw new Error(
-      'Firebase AI Logic is not configured yet. Add your Firebase keys to web/.env to run Cloud Multimodal photo analysis.'
-    );
-  }
-
-  const base64Data = imageDataUrl.includes(',') ? imageDataUrl.split(',')[1] : imageDataUrl;
-
-  const model = getGenerativeModel(ai, {
-    mode: InferenceMode.ONLY_IN_CLOUD,
-    inCloudParams: { model: 'gemini-3.5-flash' },
-  });
-
-  const prompt = [
-    `You are Cepp, an expert cultural & travel guide for ${pack.destination}${landmarkName ? ` (near ${landmarkName})` : ''}.`,
-    `Analyze this traveler's photo (it may be a landmark, fresco, rock formation, trail sign, or local menu).`,
-    userNote ? `Traveler's note: "${userNote}"` : '',
-    `Provide: (1) What is shown, (2) Historical/cultural significance or translation if text/menu, (3) One practical on-site tip. Keep it concise (4-6 sentences).`,
-  ].join('\n');
-
-  const result = await model.generateContent([
-    prompt,
-    {
-      inlineData: {
-        data: base64Data,
-        mimeType: mimeType || 'image/jpeg',
-      },
-    },
-  ]);
-
-  return {
-    text: result.response.text().trim(),
-    inferenceSource: 'in_cloud',
-    latencyMs: Math.round(performance.now() - start),
-    modelLabel: 'Gemini 3.5 Flash (Cloud Multimodal)',
-  };
-}
-
-/**
- * One-line "right now" suggestion for the home screen. Prefers the on-device model,
- * falls back to cloud lite; the caller shows a rule-based line instantly meanwhile.
- */
 export async function suggestNowHybrid(
   pack: FieldPack,
   context: string,
